@@ -31,7 +31,7 @@ public static class CacheService
     }
 
     // Prevent serving stale data forever; cache entries older than this are discarded.
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromDays(7);
+    internal static readonly TimeSpan CacheTtl = TimeSpan.FromDays(7);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -189,6 +189,10 @@ public sealed class CachedPasswordStatus
     /// <summary>Gets or sets whether the password must be changed at the next sign-in.</summary>
     [JsonPropertyName("mustChange")]
     public bool MustChange { get; set; }
+
+    /// <summary>Gets or sets when this status was last confirmed. Missing in caches written by earlier versions.</summary>
+    [JsonPropertyName("checkedUtc")]
+    public DateTimeOffset? CheckedUtc { get; set; }
 
     /// <summary>Gets or sets whether the expiry was estimated from policy.</summary>
     [JsonPropertyName("isEstimated")]

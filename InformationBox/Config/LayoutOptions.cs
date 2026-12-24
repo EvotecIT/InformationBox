@@ -11,7 +11,7 @@ public sealed record LayoutOptions
     /// Gets a value indicating whether the app should launch minimized.
     /// </summary>
     [JsonPropertyName("startMinimized")]
-    public bool StartMinimized { get; init; } = true;
+    public bool StartMinimized { get; init; }
 
     /// <summary>
     /// Gets the default window width in pixels.

@@ -62,6 +62,30 @@ public class RefreshAndConfigTests
     }
 
     [Fact]
+    public async Task RefreshRequestedDuringARefresh_RunsAfterwards()
+    {
+        using var folder = new TempFolder();
+        using var cache = CacheService.UseCustomCachePath(folder.File("cache.json"));
+        using var vm = folder.CreateViewModel();
+        var firstLookup = new TaskCompletionSource<StatusLookupResult>();
+        var prompts = new List<bool>();
+        vm.StatusLookup = interactive =>
+        {
+            prompts.Add(interactive);
+            return prompts.Count == 1 ? firstLookup.Task : Task.FromResult(new StatusLookupResult(Expiring(5), null));
+        };
+
+        var running = vm.RefreshAsync(interactive: true);
+        await vm.RefreshAsync(interactive: false);
+        await vm.RefreshAsync(interactive: false);
+        firstLookup.SetResult(new StatusLookupResult(Failed, null));
+        await running;
+
+        Assert.Equal(new[] { true, false }, prompts);
+        Assert.Equal(5, vm.PasswordStatus.DaysLeft);
+    }
+
+    [Fact]
     public async Task SavedStatus_IsRecalculated_AndNeverReplacesTheLiveTenant()
     {
         using var folder = new TempFolder();
@@ -78,6 +102,49 @@ public class RefreshAndConfigTests
         Assert.Equal(4, vm.PasswordStatus.DaysLeft);
         Assert.Equal(TenantJoinType.DomainJoined, vm.InfoCard.JoinType);
         Assert.True(vm.IsUsingCachedData);
+    }
+
+    [Fact]
+    public async Task NoExpirySavedByAnEarlierVersion_IsReplacedByAnEstimate()
+    {
+        using var folder = new TempFolder();
+        using var cache = CacheService.UseCustomCachePath(folder.File("cache.json"));
+        var changed = DateTimeOffset.UtcNow.AddDays(-80);
+        await CacheService.SaveAsync(new CachedData
+        {
+            PasswordStatus = new CachedPasswordStatus { NeverExpires = true, LastChangedUtc = changed.UtcDateTime }
+        });
+
+        using var vm = folder.CreateViewModel();
+        await vm.LoadFromCacheAsync();
+        await vm.ApplyLookupAsync(new StatusLookupResult(PasswordAgeResult.Estimate(changed, 90, DateTimeOffset.UtcNow), null));
+
+        Assert.False(vm.PasswordStatus.Result.NeverExpires);
+        Assert.Equal(10, vm.PasswordStatus.DaysLeft);
+    }
+
+    [Theory]
+    [InlineData(6, true)]
+    [InlineData(8, false)]
+    public async Task SavingOnlyTheAccount_DoesNotRenewThePasswordStatus(int daysOld, bool shown)
+    {
+        using var folder = new TempFolder();
+        using var cache = CacheService.UseCustomCachePath(folder.File("cache.json"));
+        var checkedAt = DateTimeOffset.UtcNow.AddDays(-daysOld);
+        await CacheService.SaveAsync(new CachedData
+        {
+            PasswordStatus = new CachedPasswordStatus { ExpiresUtc = DateTimeOffset.UtcNow.AddDays(20), CheckedUtc = checkedAt }
+        });
+
+        using var vm = folder.CreateViewModel();
+        await vm.LoadFromCacheAsync();
+        Assert.Equal(shown, vm.PasswordStatus.Result.HasData);
+
+        await vm.ApplyLookupAsync(new StatusLookupResult(Failed,
+            new UserIdentity("Alex", "alex@example.com", null, Array.Empty<string>(), null, null, null, null, Array.Empty<string>(), true)));
+
+        var saved = (await CacheService.LoadAsync())!.PasswordStatus;
+        Assert.Equal(shown ? checkedAt : null, saved?.CheckedUtc);
     }
 
     [Fact]
@@ -138,6 +205,7 @@ public class RefreshAndConfigTests
         Assert.True(merged.Layout.TrayOnly);
         Assert.Empty(merged.Links);
         Assert.Single(merged.Contacts);
+        Assert.False(merged.Layout.StartMinimized);
     }
 
     [Fact]
@@ -201,9 +269,9 @@ public class RefreshAndConfigTests
         using (var first = SingleInstance.Acquire(name))
         {
             Assert.NotNull(first);
-            first.ShowRequested += shown.Set;
             Assert.Null(SingleInstance.Acquire(name));
-            SingleInstance.ShowExisting(name);
+            SingleInstance.ShowExisting(name); // Arrives while the first copy is still loading.
+            first.Listen(shown.Set);
             Assert.True(shown.Wait(TimeSpan.FromSeconds(5)));
         }
 

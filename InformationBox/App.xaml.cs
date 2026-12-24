@@ -134,7 +134,7 @@ public partial class App : Application {
                 window.Show();
             }
 
-            _instance.ShowRequested += () => Dispatcher.InvokeAsync(trayIcon.ShowWindow);
+            _instance.Listen(() => Dispatcher.InvokeAsync(trayIcon.ShowWindow));
             SingleInstance.RegisterForUpgradeRestart();
 
             viewModel.StatusLookup = interactive => LookUpStatusAsync(tenant, merged, interactive ? windowHandle : IntPtr.Zero);

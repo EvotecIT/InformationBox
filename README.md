@@ -185,7 +185,7 @@ powershell -ExecutionPolicy Bypass -File Install-Configuration.ps1 -Path config.
 | `--minimized` | Start in the notification area |
 | `--config <path>` | Try this configuration file before the standard locations |
 
-Only one copy runs per signed-in user. Starting it again opens the existing window.
+Only one copy runs per signed-in user. Starting it again opens the existing window. A copy started with **Run as administrator** runs next to the normal one.
 
 ## Configuration Overview
 - Load order: `--config <path>` → `C:\ProgramData\InformationBox\config.json` → `%APPDATA%\InformationBox\config.json` → embedded `Assets/config.default.json`.
@@ -248,6 +248,7 @@ Only one copy runs per signed-in user. Starting it again opens the existing wind
 
 | Property              | Default | Description                                      |
 | --------------------- | ------- | ------------------------------------------------ |
+| `startMinimized`      | false   | Start in the notification area                   |
 | `defaultWidth`        | 700     | Initial window width                             |
 | `defaultHeight`       | 520     | Initial window height                            |
 | `horizontalAnchor`    | Right   | Left / Center / Right                            |

@@ -12,21 +12,26 @@ internal sealed class SingleInstance : IDisposable
 {
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _show;
-    private readonly RegisteredWaitHandle _registration;
-
-    /// <summary>Raised on a worker thread when another start asks for the window.</summary>
-    internal event Action? ShowRequested;
+    private RegisteredWaitHandle? _registration;
 
     private SingleInstance(Mutex mutex, string name)
     {
         _mutex = mutex;
         _show = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Show");
-        _registration = ThreadPool.RegisterWaitForSingleObject(
-            _show, (_, _) => ShowRequested?.Invoke(), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
+    /// <summary>
+    /// Calls <paramref name="showRequested"/> on a worker thread when another start asks for the window,
+    /// including a request made before this call.
+    /// </summary>
+    internal void Listen(Action showRequested) =>
+        _registration = ThreadPool.RegisterWaitForSingleObject(
+            _show, (_, _) => showRequested(), null, Timeout.Infinite, executeOnlyOnce: false);
+
     // "Local" is the current session, so users on a shared server do not affect each other.
-    private static string DefaultName => $@"Local\InformationBox.{WindowsIdentity.GetCurrent().User?.Value}";
+    // An administrator copy is separate, so "Run as administrator" works while the normal copy is in the tray.
+    private static string DefaultName =>
+        $@"Local\InformationBox.{WindowsIdentity.GetCurrent().User?.Value}{(Environment.IsPrivilegedProcess ? ".Admin" : string.Empty)}";
 
     /// <summary>Returns <c>null</c> when another copy is already running.</summary>
     internal static SingleInstance? Acquire(string? name = null)
@@ -66,7 +71,7 @@ internal sealed class SingleInstance : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _registration.Unregister(null);
+        _registration?.Unregister(null);
         _show.Dispose();
         _mutex.Dispose();
     }

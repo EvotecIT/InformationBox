@@ -750,8 +750,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="interactive">Whether a sign-in window may be shown when silent sign-in fails.</param>
     internal async Task RefreshAsync(bool interactive)
     {
-        if (IsRefreshing || _disposed)
+        if (_disposed)
             return;
+
+        if (IsRefreshing)
+        {
+            // The running refresh may have read the network before it changed, so check once more afterwards.
+            _refreshAgain = true;
+            return;
+        }
 
         IsRefreshing = true;
         try
@@ -777,7 +784,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             IsRefreshing = false;
         }
+
+        if (_refreshAgain)
+        {
+            _refreshAgain = false;
+            await RefreshAsync(interactive: false);
+        }
     }
+
+    private bool _refreshAgain;
+    private DateTimeOffset? _passwordCheckedUtc;
 
     // A failed lookup must never replace the last known status with "unavailable".
     internal async Task ApplyLookupAsync(StatusLookupResult result)
@@ -791,6 +807,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (result.Identity is not null)
         {
             UpdateIdentity(result.Identity);
+        }
+
+        if (result.Password.HasData)
+        {
+            _passwordCheckedUtc = DateTimeOffset.UtcNow;
         }
 
         if (result.Password.HasData || !known.HasData)
@@ -1254,7 +1275,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return false;
         }
 
-        if (cache.PasswordStatus is { } password)
+        // The account can be saved without a new password status, so the password keeps its own age.
+        if (cache.PasswordStatus is { } password &&
+            !(password.CheckedUtc < DateTimeOffset.UtcNow - CacheService.CacheTtl))
         {
             // Caches written by earlier versions have no expiry date, only a day count that goes stale.
             DateTimeOffset? lastChanged = password.LastChangedUtc is { } changed ? new DateTimeOffset(changed.ToUniversalTime()) : null;
@@ -1267,10 +1290,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 {
                     ExpiresUtc = expires,
                     MustChange = password.MustChange,
-                    IsEstimated = password.IsEstimated || password.ExpiresUtc is null && expires is not null
+                    // Earlier versions trusted the cloud flag of synced accounts, so their answers are not exact.
+                    IsEstimated = password.IsEstimated || password.CheckedUtc is null
                 });
                 IsUsingCachedData = true;
-                LastUpdated = cache.LastUpdated;
+                _passwordCheckedUtc = password.CheckedUtc ?? new DateTimeOffset(cache.LastUpdated.ToUniversalTime());
+                LastUpdated = _passwordCheckedUtc.Value.UtcDateTime;
             }
         }
 
@@ -1307,7 +1332,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 NeverExpires = password.NeverExpires,
                 ExpiresUtc = password.ExpiresUtc,
                 MustChange = password.MustChange,
-                IsEstimated = password.IsEstimated
+                IsEstimated = password.IsEstimated,
+                CheckedUtc = _passwordCheckedUtc ?? DateTimeOffset.UtcNow
             },
             Identity = !IdentityFromGraph && !_identityFromCache ? null : new CachedIdentity
             {

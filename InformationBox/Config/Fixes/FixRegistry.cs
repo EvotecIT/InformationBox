@@ -273,7 +273,7 @@ public static class FixRegistry
             Description = "Releases and renews IP address from DHCP.",
             Category = FixCategory.Network,
             Command = """
-                if (-not (Get-NetIPAddress -AddressFamily IPv4 -PrefixOrigin Dhcp -ErrorAction SilentlyContinue)) { throw 'No network adapter currently has an address from DHCP. Nothing was changed.' }
+                if (-not (Get-NetIPInterface -AddressFamily IPv4 -Dhcp Enabled -ConnectionState Connected -ErrorAction SilentlyContinue)) { throw 'No connected network adapter uses DHCP. Nothing was changed.' }
                 try {
                     Invoke-Tool "$env:SystemRoot\System32\ipconfig.exe" /release
                 } finally {
@@ -466,8 +466,11 @@ Write-Output 'Connectivity test complete.'",
                 Write-Output 'Step 1: Winsock reset'
                 Invoke-Tool "$env:SystemRoot\System32\netsh.exe" winsock reset
                 Write-Output 'Step 2: TCP/IP reset'
-                Invoke-Tool "$env:SystemRoot\System32\netsh.exe" int ip reset
-                Write-Output 'Network stack reset complete. You MUST restart your computer to apply changes.'
+                try {
+                    Invoke-Tool "$env:SystemRoot\System32\netsh.exe" int ip reset
+                } finally {
+                    Write-Output 'You MUST restart your computer to apply the changes.'
+                }
                 """,
             ConfirmText = "Network stack will be reset. You MUST restart your computer after. Continue?",
             RequiresAdmin = true,
