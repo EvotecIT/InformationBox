@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Threading;
@@ -21,6 +22,9 @@ public static class HealthCheckBuilder
     public const string UptimeLabel = "Uptime";
     public const string DiskSpaceLabel = "Disk space";
     public const string WindowsUpdateLabel = "Windows Update";
+    /// <summary>Row label for a pending restart.</summary>
+    public const string RestartPendingLabel = "Restart pending";
+
     public const string IntuneEnrolledLabel = "Intune enrolled";
     public const string IntuneLastSyncLabel = "Intune last sync";
 
@@ -54,8 +58,8 @@ public static class HealthCheckBuilder
 
         rows.Add(new InfoRow(DiskSpaceLabel, checking));
         rows.Add(new InfoRow(WindowsUpdateLabel, checking));
+        rows.Add(new InfoRow(RestartPendingLabel, checking));
         rows.Add(new InfoRow(IntuneEnrolledLabel, checking));
-        rows.Add(new InfoRow(IntuneLastSyncLabel, checking));
 
         return WithJoinState(rows.AsReadOnly(), tenant);
     }
@@ -65,7 +69,7 @@ public static class HealthCheckBuilder
     /// </summary>
     public static IReadOnlyList<InfoRow> WithJoinState(IReadOnlyList<InfoRow> rows, TenantContext? tenant)
     {
-        var joinType = tenant?.JoinType.ToString() ?? "Unknown";
+        var joinType = InfoCardViewModel.DescribeJoinType(tenant?.JoinType ?? TenantJoinType.Unknown);
         var list = rows.ToList();
 
         var idx = list.FindIndex(r => string.Equals(r.Label, JoinStateLabel, StringComparison.OrdinalIgnoreCase));
@@ -100,13 +104,14 @@ public static class HealthCheckBuilder
         var rows = new List<InfoRow>
         {
             new(ConnectionLabel, connectionType),
-            new(VpnLabel, network.IsVpn ? "Detected" : "No"),
+            new(VpnLabel, network.IsVpn ? "Connected" : "Not connected"),
             new(UptimeLabel, FormatUptime(TimeSpan.FromMilliseconds(Environment.TickCount64)))
         };
 
         rows.AddRange(await BuildPingRowsAsync(options, pingAsync, cancellationToken).ConfigureAwait(false));
         rows.Add(BuildDiskRow(systemDirectory, driveInfoFactory));
         rows.Add(BuildWindowsUpdateRow(readWindowsUpdateLastSuccessTime));
+        rows.Add(BuildRestartRow());
         rows.AddRange(BuildIntuneRows());
 
         return WithJoinState(rows.AsReadOnly(), tenant);
@@ -196,9 +201,36 @@ public static class HealthCheckBuilder
 
     private static string? ReadWindowsUpdateLastSuccessTime()
     {
-        using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\Results\Install");
-        return key?.GetValue("LastSuccessTime") as string;
+        // The older "Results\Install" registry values are no longer written by current Windows versions.
+        var type = Type.GetTypeFromProgID("Microsoft.Update.AutoUpdate");
+        if (type is null || Activator.CreateInstance(type) is not { } updater)
+        {
+            return null;
+        }
+
+        dynamic results = ((dynamic)updater).Results;
+        return FormatUpdateTime("Installed", results.LastInstallationSuccessDate as DateTime?)
+               ?? FormatUpdateTime("Checked", results.LastSearchSuccessDate as DateTime?);
+    }
+
+    private static string? FormatUpdateTime(string verb, DateTime? utc) =>
+        utc is { Year: > 2000 } value
+            ? $"{verb} {DateTime.SpecifyKind(value, DateTimeKind.Utc).ToLocalTime():g}"
+            : null;
+
+    private static InfoRow BuildRestartRow()
+    {
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var update = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
+            using var servicing = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending");
+            return new InfoRow(RestartPendingLabel, update is null && servicing is null ? "No" : "Yes, restart to finish updates");
+        }
+        catch
+        {
+            return new InfoRow(RestartPendingLabel, "Unknown");
+        }
     }
 
     private static IEnumerable<InfoRow> BuildIntuneRows()
@@ -207,40 +239,31 @@ public static class HealthCheckBuilder
         {
             using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
             using var enrollments = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Enrollments");
-
-            if (enrollments is null)
+            string? enrollmentId = null;
+            foreach (var name in enrollments?.GetSubKeyNames() ?? Array.Empty<string>())
             {
-                return new[] { new InfoRow(IntuneEnrolledLabel, "Unknown") };
-            }
-
-            DateTimeOffset? latest = null;
-            foreach (var name in enrollments.GetSubKeyNames())
-            {
-                using var sub = enrollments.OpenSubKey(name);
-                if (sub is null)
+                // Windows keeps other enrollment records here on every device; only this one is Intune.
+                using var sub = enrollments!.OpenSubKey(name);
+                if (sub?.GetValue("ProviderID") is "MS DM Server" && sub.GetValue("EnrollmentState") is 1)
                 {
-                    continue;
-                }
-
-                var lastSyncRaw = sub.GetValue("LastSyncTime") as string;
-                if (TryParseRegistryTimestamp(lastSyncRaw, out var parsed))
-                {
-                    latest = latest is null || parsed > latest ? parsed : latest;
+                    enrollmentId = name;
+                    break;
                 }
             }
 
-            var enrolled = enrollments.GetSubKeyNames().Length > 0;
-            var syncValue = enrolled ? (latest?.ToLocalTime().ToString("g") ?? "Unknown") : "N/A";
+            if (enrollmentId is null)
+            {
+                return new[] { new InfoRow(IntuneEnrolledLabel, "No") };
+            }
 
+            using var connection = baseKey.OpenSubKey(
+                $@"SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\{enrollmentId}\Protected\ConnInfo");
             return new[]
             {
-                new InfoRow(IntuneEnrolledLabel, enrolled ? "Yes" : "No"),
-                new InfoRow(IntuneLastSyncLabel, syncValue)
+                new InfoRow(IntuneEnrolledLabel, "Yes"),
+                new InfoRow(IntuneLastSyncLabel,
+                    ParseSyncTime(connection?.GetValue("ServerLastSuccessTime") as string)?.ToLocalTime().ToString("g") ?? "Unknown")
             };
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return new[] { new InfoRow(IntuneEnrolledLabel, "Unknown") };
         }
         catch
         {
@@ -248,16 +271,12 @@ public static class HealthCheckBuilder
         }
     }
 
-    private static bool TryParseRegistryTimestamp(string? value, out DateTimeOffset timestamp)
-    {
-        timestamp = default;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return false;
-        }
-
-        return DateTimeOffset.TryParse(value, out timestamp);
-    }
+    /// <summary>Parses the compact UTC format used by the Windows device management client.</summary>
+    internal static DateTimeOffset? ParseSyncTime(string? value) =>
+        DateTimeOffset.TryParseExact(value, "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out var parsed)
+            ? parsed
+            : null;
 
     private static string FormatUptime(TimeSpan uptime)
     {

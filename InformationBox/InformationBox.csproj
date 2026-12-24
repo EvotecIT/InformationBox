@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <Company>Evotec</Company>
+    <Product>Information Box</Product>
+    <AssemblyTitle>Information Box</AssemblyTitle>
+    <Description>Shows device, account, password and network status to Windows users.</Description>
+    <Copyright>Copyright (c) Przemysław Kłys @ Evotec</Copyright>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -34,6 +40,9 @@
   <ItemGroup>
     <!-- Copy all branding assets to output for runtime access and easy replacement -->
     <Content Include="Assets\**\*" Exclude="Assets\config.default.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Deployment\Install-Configuration.ps1" Link="Install-Configuration.ps1">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

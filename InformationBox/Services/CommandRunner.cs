@@ -172,7 +172,7 @@ public static class CommandRunner
             //   -ExecutionPolicy Bypass: Allow script execution without prompts
             //   -Command: Execute the provided command string
             //
-            var normalizedCommand = AddSafeEnvPreamble(command);
+            var normalizedCommand = BuildStandardScript(command);
 
             var psi = new ProcessStartInfo
             {
@@ -372,17 +372,7 @@ public static class CommandRunner
 
     internal static ProcessStartInfo CreateElevatedStartInfo(string command)
     {
-        var normalizedCommand = AddSafeEnvPreamble(command);
-        var wrappedCommand = $@"
-$ErrorActionPreference = 'Stop'
-$exitCode = 0
-try {{
-    {normalizedCommand}
-    if ($null -ne $LASTEXITCODE) {{ $exitCode = [int]$LASTEXITCODE }}
-}} catch {{
-    [Console]::Error.WriteLine($_.ToString())
-    $exitCode = 1
-}}
+        var wrappedCommand = WrapWithResult(command) + @"
 [Console]::WriteLine(""Information Box action finished (exit code: $exitCode)."")
 [Console]::Write(""Press Enter to close this window..."")
 [Console]::ReadLine() | Out-Null
@@ -397,6 +387,22 @@ exit $exitCode
             WindowStyle = ProcessWindowStyle.Normal
         };
     }
+
+    private static string BuildStandardScript(string command) =>
+        "$ProgressPreference = 'SilentlyContinue'\ntry { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { }\n" +
+        WrapWithResult(command) + "\nexit $exitCode\n";
+
+    // A failed cmdlet or native tool must not be reported as success just because a later statement ran.
+    private static string WrapWithResult(string command) => $@"
+$ErrorActionPreference = 'Stop'
+$exitCode = 0
+try {{
+    {AddSafeEnvPreamble(command)}
+    if ($null -ne $LASTEXITCODE) {{ $exitCode = [int]$LASTEXITCODE }}
+}} catch {{
+    [Console]::Error.WriteLine($_.ToString())
+    $exitCode = 1
+}}";
 
     internal static string GetWindowsPowerShellPath() => Path.Combine(
         Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -424,7 +430,10 @@ exit $exitCode
             "$ProgressPreference='SilentlyContinue';" +
             "$InformationPreference='SilentlyContinue';" +
             "function Write-Host { param([Parameter(ValueFromRemainingArguments=$true)][object[]]$Object,[ConsoleColor]$ForegroundColor,[ConsoleColor]$BackgroundColor,[switch]$NoNewline) Write-Output ($Object -join ' ') };" +
-            "function Write-Progress { param([Parameter(ValueFromRemainingArguments=$true)][object[]]$args) };";
+            "function Write-Progress { param([Parameter(ValueFromRemainingArguments=$true)][object[]]$args) };" +
+            // Runs a console tool and stops the action when the tool reports a failure.
+            "function Invoke-Tool { $exe=$args[0]; $rest=@($args | Select-Object -Skip 1); & $exe @rest; " +
+            "if ($LASTEXITCODE -ne 0) { throw ('{0} failed with exit code {1}.' -f (Split-Path $exe -Leaf), $LASTEXITCODE) } };";
 
         return $"$env:LOCALAPPDATA={localAppData};$env:APPDATA={appData};$env:TEMP={temp};$env:SystemRoot={systemRoot};{prefs}{script}";
     }

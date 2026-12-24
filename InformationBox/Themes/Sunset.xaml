@@ -7,7 +7,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#f97316" />
     <SolidColorBrush x:Key="AccentBrushDark" Color="#ea580c" />
     <SolidColorBrush x:Key="AccentBrushLight" Color="#7c2d12" />
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="White" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#1c1017" />
     <Color x:Key="AccentShadowColor">#f97316</Color>
 
     <!-- Window -->
@@ -16,7 +16,7 @@
     <!-- Text Colors -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#fef3c7" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#fdba74" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#fb923c" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#fda65c" />
     <SolidColorBrush x:Key="TextLabelBrush" Color="#f97316" />
 
     <!-- Cards -->
@@ -30,7 +30,7 @@
     <SolidColorBrush x:Key="StatusCardDividerBrush" Color="#ea580c" />
     <SolidColorBrush x:Key="StatusCardLabelBrush" Color="#fdba74" />
     <SolidColorBrush x:Key="StatusCardValueBrush" Color="#fff7ed" />
-    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#fb923c" />
+    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#fdba74" />
 
     <!-- Tabs -->
     <SolidColorBrush x:Key="TabInactiveForegroundBrush" Color="#fdba74" />

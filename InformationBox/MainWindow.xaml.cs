@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using InformationBox.Config;
 using InformationBox.Services;
 using InformationBox.UI.ViewModels;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
@@ -90,21 +91,14 @@ public partial class MainWindow : Window
     {
         if (e.NewValue is MainViewModel vm)
         {
-            ApplyBranding(vm.PrimaryColor);
+            ApplyLayoutOptions(vm.Config.Layout);
         }
     }
 
-    private void ApplyBranding(string? primaryColor)
+    private void ApplyLayoutOptions(LayoutOptions layout)
     {
-        // Accent colors now come from theme files (Themes/*.xaml)
-        // The primaryColor from config is no longer used for accent colors
-
-        // Apply dense mode and max width if present on the view model
-        if (DataContext is MainViewModel vm)
-        {
-            ApplyDensity(vm.Config.Layout.DenseMode);
-            ApplyMaxWidth(vm.Config.Layout.MaxContentWidth);
-        }
+        ApplyDensity(layout.DenseMode);
+        ApplyMaxWidth(layout.MaxContentWidth);
     }
 
     private void ApplyDensity(bool dense)

@@ -20,10 +20,16 @@ public sealed class UserSettings
     private string _settingsPath = SettingsPath;
 
     /// <summary>
-    /// Gets or sets the user's preferred theme.
+    /// Gets or sets the theme the user picked; empty follows the configured theme.
     /// </summary>
     [JsonPropertyName("theme")]
-    public string Theme { get; set; } = "Light";
+    public string Theme { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the day (yyyy-MM-dd) the password reminder was last shown.
+    /// </summary>
+    [JsonPropertyName("lastPasswordReminder")]
+    public string? LastPasswordReminder { get; set; }
 
     /// <summary>
     /// Gets or sets the OTP vault file path.
@@ -40,7 +46,7 @@ public sealed class UserSettings
     /// <summary>
     /// Loads user settings from disk, or returns defaults if not found.
     /// </summary>
-    /// <param name="settingsPath">Optional settings profile path; defaults to this Windows user’s settings.</param>
+    /// <param name="settingsPath">Optional settings profile path; defaults to this Windows user's settings.</param>
     public static UserSettings Load(string? settingsPath = null)
     {
         string path = settingsPath is null ? SettingsPath : Path.GetFullPath(settingsPath);

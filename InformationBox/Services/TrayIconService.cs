@@ -14,6 +14,7 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly NotifyIcon _notifyIcon;
     private readonly Window _mainWindow;
+    private readonly string _productName;
     private volatile bool _disposed;
 
     /// <summary>
@@ -25,15 +26,18 @@ public sealed class TrayIconService : IDisposable
     public TrayIconService(Window mainWindow, string? iconPath, string productName)
     {
         _mainWindow = mainWindow;
+        _productName = productName;
 
         _notifyIcon = new NotifyIcon
         {
-            Text = productName,
+            // Windows rejects tray tooltips longer than 127 characters.
+            Text = productName.Length > 127 ? productName[..127] : productName,
             Visible = true,
             Icon = LoadIcon(iconPath)
         };
 
         _notifyIcon.DoubleClick += OnTrayIconDoubleClick;
+        _notifyIcon.BalloonTipClicked += OnTrayIconDoubleClick;
         _notifyIcon.ContextMenuStrip = CreateContextMenu();
 
         // Handle window state changes
@@ -108,7 +112,7 @@ public sealed class TrayIconService : IDisposable
     {
         var menu = new ContextMenuStrip();
 
-        var showItem = new ToolStripMenuItem("Show Information Box");
+        var showItem = new ToolStripMenuItem($"Open {_productName}");
         showItem.Click += (_, _) => ShowWindow();
         showItem.Font = new Font(showItem.Font, System.Drawing.FontStyle.Bold);
         menu.Items.Add(showItem);
@@ -133,7 +137,10 @@ public sealed class TrayIconService : IDisposable
         ShowWindow();
     }
 
-    private void ShowWindow()
+    /// <summary>
+    /// Shows the main window and brings it to the front.
+    /// </summary>
+    public void ShowWindow()
     {
         if (_disposed) return;
         Application.Current.Dispatcher.Invoke(() =>
@@ -195,6 +202,7 @@ public sealed class TrayIconService : IDisposable
 
         _mainWindow.StateChanged -= OnWindowStateChanged;
         _notifyIcon.DoubleClick -= OnTrayIconDoubleClick;
+        _notifyIcon.BalloonTipClicked -= OnTrayIconDoubleClick;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
     }

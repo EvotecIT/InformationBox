@@ -1,88 +1,75 @@
 using System;
+using System.Globalization;
 using InformationBox.Services;
 
 namespace InformationBox.UI.ViewModels;
 
 /// <summary>
-/// Represents password expiry state for display.
+/// Presents password expiry to the user.
 /// </summary>
-/// <param name="LastChangedUtc">When the password was last changed.</param>
-/// <param name="PolicyDays">Number of days allowed by policy.</param>
-/// <param name="DaysLeft">Remaining days before expiry.</param>
-/// <param name="IsValid">Indicates whether the data is meaningful.</param>
-/// <param name="NeverExpires">Indicates the account is set to never expire.</param>
-public sealed record PasswordStatusViewModel(
-    DateTimeOffset? LastChangedUtc,
-    int? PolicyDays,
-    int? DaysLeft,
-    bool IsValid,
-    bool NeverExpires)
+/// <param name="Result">Lookup result being shown.</param>
+/// <param name="NotifyDays">Number of days before expiry at which the user is warned; zero turns warnings off.</param>
+/// <param name="Now">Time the status was calculated at.</param>
+public sealed record PasswordStatusViewModel(PasswordAgeResult Result, int NotifyDays, DateTimeOffset Now)
 {
-    /// <summary>
-    /// Gets the estimated date when the next change is due.
-    /// </summary>
-    public DateTimeOffset? NextChangeUtc =>
-        !NeverExpires && LastChangedUtc.HasValue && PolicyDays.HasValue
-            ? LastChangedUtc.Value.AddDays(PolicyDays.Value)
-            : null;
+    /// <summary>Gets the days left until expiry; negative when expired.</summary>
+    public int? DaysLeft => Result.NeverExpires || Result.MustChange ? null
+        : Result.ExpiresUtc is { } expires ? PasswordAgeResult.DaysUntil(expires, Now)
+        : Result.DaysLeft;
 
-    /// <summary>
-    /// Gets the percent of the policy window that has been used.
-    /// </summary>
-    public double? PercentUsed =>
-        !NeverExpires && LastChangedUtc.HasValue && PolicyDays.HasValue && DaysLeft.HasValue && PolicyDays.Value > 0
-            ? 100d - (DaysLeft.Value / (double)PolicyDays.Value * 100d)
-            : null;
+    /// <summary>Gets whether a status is known.</summary>
+    public bool IsValid => Result.HasData;
 
-    /// <summary>
-    /// Gets display-friendly text for remaining days.
-    /// </summary>
-    public string DaysLeftText
+    /// <summary>Gets the headline shown on the status card.</summary>
+    public string DaysLeftText => Result.MustChange ? "Change now"
+        : Result.NeverExpires ? "No expiry"
+        : DaysLeft switch
+        {
+            null => "Unknown",
+            < 0 => "Expired",
+            0 => "Today",
+            1 => "1 day",
+            var days => $"{days} days"
+        };
+
+    /// <summary>Gets the caption shown below the headline.</summary>
+    public string StatusText => Result.MustChange ? "Must be changed at next sign-in"
+        : Result.NeverExpires ? "Password does not expire"
+        : DaysLeft is null ? "Not available"
+        : $"{(DaysLeft < 0 ? "Expired" : "Expires")} {ExpiryDate}{(Result.IsEstimated ? " (estimated)" : string.Empty)}".Trim();
+
+    /// <summary>Gets whether the user should act soon.</summary>
+    public bool NeedsAttention => Result.MustChange || DaysLeft < 0 || (NotifyDays > 0 && DaysLeft <= NotifyDays);
+
+    /// <summary>Gets whether the password has expired or is about to.</summary>
+    public bool IsCritical => Result.MustChange || DaysLeft <= 3;
+
+    /// <summary>Gets a one-line warning, or an empty string when no action is needed.</summary>
+    public string AttentionText
     {
         get
         {
-            if (NeverExpires) return "Never";
-            if (!DaysLeft.HasValue) return "N/A";
-            return DaysLeft.Value switch
-            {
-                1 => "1 day",
-                _ => $"{DaysLeft.Value} days"
-            };
+            if (!NeedsAttention) return string.Empty;
+            var verb = Result.IsEstimated ? "should expire" : "expires";
+            return Result.MustChange ? "Your password must be changed."
+                : DaysLeft switch
+                {
+                    < 0 => Result.IsEstimated ? "Your password has probably expired." : "Your password has expired.",
+                    0 => $"Your password {verb} today.",
+                    1 => $"Your password {verb} tomorrow.",
+                    var days => $"Your password {verb} in {days} days."
+                };
         }
     }
 
-    /// <summary>
-    /// Gets a friendly text summary for the health of the password.
-    /// </summary>
-    public string StatusText
+    // The interface is English, so month names must not follow the Windows display language.
+    private string ExpiryDate
     {
         get
         {
-            if (NeverExpires) return "Never expires";
-            if (!DaysLeft.HasValue) return "Unavailable";
-
-            // Include expiry date for context
-            var expiryInfo = NextChangeUtc.HasValue
-                ? $" · Expires {NextChangeUtc.Value.LocalDateTime:MMM d}"
-                : "";
-
-            return DaysLeft.Value switch
-            {
-                < 0 => $"Expired{expiryInfo}",
-                0 => $"Expires today",
-                1 => $"Expires tomorrow",
-                <= 5 => $"Expiring soon{expiryInfo}",
-                <= 14 => $"Expires {NextChangeUtc?.LocalDateTime:MMM d}",
-                _ => NextChangeUtc.HasValue ? $"Expires {NextChangeUtc.Value.LocalDateTime:MMM d}" : "Healthy"
-            };
+            if (Result.ExpiresUtc is not { } expires) return string.Empty;
+            var local = expires.ToLocalTime();
+            return local.ToString(local.Year == Now.ToLocalTime().Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
         }
     }
-
-    /// <summary>
-    /// Creates a view model instance from the lower-level password age result.
-    /// </summary>
-    /// <param name="result">Password age calculation output.</param>
-    /// <returns>A view model ready for binding.</returns>
-    public static PasswordStatusViewModel From(PasswordAgeResult result) =>
-        new(result.LastChangedUtc, result.PolicyDays, result.DaysLeft, result.DaysLeft.HasValue, result.NeverExpires);
 }

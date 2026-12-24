@@ -22,7 +22,7 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 - [Highlights](#highlights)
 - [Application Tabs](#application-tabs)
 - [Build & Run](#build--run)
-- [Deployment Flavors](#deployment-flavors)
+- [Deployment](#deployment)
 - [Configuration Overview](#configuration-overview)
 - [Branding](#branding)
 - [Layout & Placement](#layout--placement)
@@ -38,10 +38,11 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 ## Highlights
 - Cross-tenant status without embedded credentials: works with Graph when available, degrades gracefully offline/LDAP.
 - Built-in dense mode (default) for compact UI; configurable window size/placement per tenant.
-- **Troubleshoot** offers 29 built-in fixes for OneDrive, Teams, networking, Windows and diagnostics; 8 are marked as requiring administrator rights. Protected machine config can customize their presentation.
+- **Troubleshoot** offers 29 built-in fixes for OneDrive, Teams, networking, Windows and diagnostics; 9 are marked as requiring administrator rights. Protected machine config can customize their presentation.
 - Themeable (Auto/Light/Dark/Classic/Ocean/Forest/Sunset) with white-label branding.
 - Placeholder support in fix commands (`{{SUPPORT_EMAIL}}`, `{{COMPANY_NAME}}`, `{{PRODUCT_NAME}}`).
-- Portable deployment: single-contained, single-fx, portable, and fx outputs from one script.
+- Warns before a password expires, once a day and in the window, and keeps the status current while the app stays open.
+- Deploys as an MSI with silent install, or as portable packages, from one build script.
 
 ## One-time passwords
 
@@ -52,6 +53,9 @@ area. Review the detected account before selecting **Add selected**; migration Q
 import their accounts as one batch. QR previews contain the decoded symbol rather than a
 copy of the surrounding desktop.
 
+Codes stay hidden until you select **Show codes**. **Copy** works while they are hidden. A copied code is
+left out of clipboard history and cloud clipboard, and is cleared after 30 seconds.
+
 **Compact** shows one selected account; the list view shows all accounts. **Copy** computes
 TOTP at the current time. For HOTP, it saves the next counter before copying the current
 code. A clipboard failure after that save consumes the code; another Copy uses the next one.
@@ -60,13 +64,14 @@ The default vault is `%LocalAppData%\InformationBox\otp-vault.authimo`. The user
 file records `otpVaultPath` and `otpCompactMode`. Keep a recovery method supplied by your
 provider: copying this DPAPI vault to another Windows account does not make it usable there.
 
-If another instance changes the vault, InformationBox rejects the stale save. Select
+If another program changes the vault, Information Box rejects the stale save. Select
 **Reload** before retrying. A vault that cannot be opened leaves the other tabs available
 and is never silently replaced.
 
 OTP functionality uses the [AuthIMO NuGet package](https://www.nuget.org/packages/AuthIMO),
 which has a proprietary license and requires a separate agreement with Evotec Services.
-InformationBox's AGPL-3.0 license does not grant rights to that dependency.
+InformationBox's AGPL-3.0 license does not grant rights to that dependency. Set `showOtp` to `false` to turn
+the tab off.
 
 ## Application Tabs
 
@@ -83,24 +88,19 @@ The main window has seven tabs:
 | Troubleshoot | Built-in fixes grouped by category, confirmation prompts and command results. Hidden when no fixes are visible. |
 
 ## Screenshots & Themes
-The Windows views below use fictional sample data. The troubleshooting output is
-illustrative; no repair command was run to create it. The OTP view shows an empty
-sample account list without opening a real vault.
+The views below use fictional sample data.
 
 - Main status view (default)
 
 ![Main status view](Assets/Images/InformationBox01.png)
 
-- Troubleshoot tab with sample command output
+- Troubleshoot tab
 
 ![Troubleshoot tab](Assets/Images/InformationBox02.png)
 
-- Links/Local sites & status panels
+- Support links and contacts
 
-![Links and status panels](Assets/Images/InformationBox03.png)
-- System tray menu
-
-![Tray menu](Assets/Images/InformationBox04.png)
+![Support links and contacts](Assets/Images/InformationBox03.png)
 
 The other tabs use the same sample profile:
 
@@ -136,41 +136,68 @@ dotnet build InformationBox/InformationBox.csproj -c Debug
 dotnet publish InformationBox/InformationBox.csproj -c Release
 ```
 
-## Deployment Flavors
+## Deployment
 
-`pwsh Build/Deploy.ps1` produces ready-to-ship artifacts in `Artefacts/`:
+The packages are built with [PSPublishModule](https://github.com/EvotecIT/PSPublishModule) 3.0.214 or newer and PowerShell 7:
 
-| Folder              | What you get                                | Needs .NET? |
-| ------------------- | ------------------------------------------- | ----------- |
-| `portable/`         | Self-contained, loose files                 | No          |
-| `single-contained/` | Self-contained, single-file style           | No          |
-| `single-fx/`        | Framework-dependent, compressed single file | Yes         |
-| `fx/`               | Framework-dependent, loose files (smallest) | Yes         |
+```powershell
+Install-Module PSPublishModule
+./Build/Build-Project.ps1
+```
+
+| Output in `Artefacts/Packages` | Use | Needs .NET 10 Desktop Runtime? |
+| --- | --- | --- |
+| `Installer/InformationBox-win-x64-<version>.msi` | Installs for all users of a computer | No |
+| `InformationBox-win-x64-SelfContained.zip` | Portable, extract and run | No |
+| `InformationBox-win-x64-FrameworkDependent.zip` | Portable, much smaller | Yes |
+
+The packages are not signed. Sign them with your own certificate if your application control policy requires it.
+
+### Install the MSI
+
+```powershell
+msiexec /i InformationBox-win-x64-1.0.0.msi /qn
+```
+
+The MSI installs to `C:\Program Files\Evotec\InformationBox`, adds a Start menu shortcut and starts Information Box in the notification area when users sign in. Upgrades keep the folder and the startup choice.
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `AUTOSTART` | `1` | `0` installs without starting at sign-in |
+| `INSTALLFOLDER` | Program Files | Installs to another folder |
+
+In Intune, upload the MSI as a line-of-business app or wrap it as a Win32 app. With Group Policy, assign it to computers under **Software Installation**. Remove it with `msiexec /x InformationBox-win-x64-1.0.0.msi /qn`.
+
+### Deploy your configuration
+
+Copy [config.example.json](InformationBox/Assets/config.example.json), change it for your company and install it on each computer from an elevated prompt, or as SYSTEM from Intune or a startup script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Install-Configuration.ps1 -Path config.json
+```
+
+[Install-Configuration.ps1](Deployment/Install-Configuration.ps1) is also included in every package. It copies the file to `C:\ProgramData\InformationBox` and sets the permissions Information Box requires. The configuration is kept when the MSI is upgraded or removed.
+
+### Command line
+
+| Option | Meaning |
+| --- | --- |
+| `--minimized` | Start in the notification area |
+| `--config <path>` | Try this configuration file before the standard locations |
+
+Only one copy runs per signed-in user. Starting it again opens the existing window.
 
 ## Configuration Overview
-- Load order: `--config <path>` (future) → `C:\ProgramData\InformationBox\config.json` → `%APPDATA%\InformationBox\config.json` → embedded `Assets/config.default.json`.
-- The machine config is accepted only when both the file and its directory are owned by Administrators, SYSTEM, or TrustedInstaller, grant write access only to those principals, and are not reparse points. An unprotected machine config is skipped entirely. Provision the directory and file through an elevated deployment, remove inherited user write permissions, and grant ordinary users read access. Per-user UI customization belongs in `%APPDATA%\InformationBox\config.json`.
+- Load order: `--config <path>` → `C:\ProgramData\InformationBox\config.json` → `%APPDATA%\InformationBox\config.json` → embedded `Assets/config.default.json`.
+- The machine config is accepted only when both the file and its directory are owned by Administrators, SYSTEM, or TrustedInstaller, grant write access only to those principals, and are not reparse points. An unprotected machine config is skipped entirely, and the reason is written to the log. [Install-Configuration.ps1](Deployment/Install-Configuration.ps1) sets these permissions. To do it yourself, provision the directory and file through an elevated deployment, remove inherited user write permissions, and grant ordinary users read access. Per-user UI customization belongs in `%APPDATA%\InformationBox\config.json`.
 - User preferences (theme, etc.) persist in `%LOCALAPPDATA%\InformationBox\settings.json`.
+- A property set to `null` is treated as if it were left out.
 - Dense mode is the default; all layout options are configurable.
 - Fix commands come from the built-in catalog. JSON cannot replace a command, change its `requiresAdmin` value, or add an executable fix. The elevation setting comes only from the embedded application default; runtime JSON cannot turn UAC prompts on. Presentation overrides for built-in fixes are accepted only from the protected machine config. Names, descriptions, confirmation text, and categories for administrator actions always come from the built-in catalog. Per-user config can customize the UI, but its `fixes` settings are ignored. Branding placeholders are expanded once as PowerShell literal values; tokens inside branding values remain data.
 
-### Sample skeleton
-```json
-{
-  "branding": { "productName": "Information Box", "supportEmail": "support@example.com" },
-  "layout": { "defaultWidth": 680, "defaultHeight": 440, "denseMode": true },
-  "featureFlags": { "showLocalSites": true, "showContacts": true, "showHelp": true, "showHealth": false },
-  "links": [],
-  "zones": [],
-  "localSites": [],
-  "contacts": [],
-  "passwordPolicy": { "onPremDays": 360, "cloudDays": 180 },
-  "fixes": [],
-  "tenantOverrides": {},
-  "auth": { "clientId": "" },
-  "health": { "cacheSeconds": 30 }
-}
-```
+### Sample
+
+[config.example.json](InformationBox/Assets/config.example.json) shows every section with sample values. Leave out anything you don't need. The built-in defaults contain no links, sites or contacts, so nothing made-up is shown to users.
 
 ## Branding
 
@@ -179,7 +206,6 @@ dotnet publish InformationBox/InformationBox.csproj -c Release
   "productName": "Information Box",
   "companyName": "Evotec",
   "primaryColor": "#0050b3",
-  "secondaryColor": "#e5f1ff",
   "logo": "Assets/logo.png",
   "logoWidth": 0,
   "logoHeight": 40,
@@ -192,20 +218,21 @@ dotnet publish InformationBox/InformationBox.csproj -c Release
 | Property       | Default             | Notes                                       |
 | -------------- | ------------------- | ------------------------------------------- |
 | `productName`  | Information Box     | Window title / header text                  |
-| `companyName`  | Evotec              | Shown under the header                      |
+| `companyName`  | Evotec              | Used in support emails                      |
+| `primaryColor` | From the theme      | Accent color for selection and focus        |
 | `logo`         | Assets/logo.png     | PNG recommended; `logoWidth=0` auto-scales  |
 | `logoHeight`   | 40                  | Height in px                                |
 | `icon`         | Assets/app.ico      | Window/taskbar icon                         |
 | `theme`        | Auto                | Auto/Light/Dark/Classic/Ocean/Forest/Sunset |
-| `supportEmail` | support@contoso.com | Used by email/log collection actions        |
+| `supportEmail` |                     | Used by email actions; hidden when empty    |
 
 ## Layout & Placement
 
 ```json
 "layout": {
   "startMinimized": false,
-  "defaultWidth": 680,
-  "defaultHeight": 440,
+  "defaultWidth": 700,
+  "defaultHeight": 520,
   "horizontalAnchor": "Right",
   "verticalAnchor": "Bottom",
   "offsetX": 0,
@@ -221,12 +248,12 @@ dotnet publish InformationBox/InformationBox.csproj -c Release
 
 | Property              | Default | Description                                      |
 | --------------------- | ------- | ------------------------------------------------ |
-| `defaultWidth`        | 680     | Initial window width                             |
-| `defaultHeight`       | 440     | Initial window height                            |
+| `defaultWidth`        | 700     | Initial window width                             |
+| `defaultHeight`       | 520     | Initial window height                            |
 | `horizontalAnchor`    | Right   | Left / Center / Right                            |
 | `verticalAnchor`      | Bottom  | Top / Center / Bottom                            |
 | `offsetX` / `offsetY` | 0       | Pixel offsets from anchor                        |
-| `multiMonitor`        | Active  | Active / Primary / DisplayIndex                  |
+| `multiMonitor`        | Active  | Active (display with the pointer) / Primary      |
 | `trayOnly`            | false   | Hide main window; run only from tray             |
 | `minimizeOnClose`     | true    | Close/X hides to tray instead of exiting         |
 | `denseMode`           | true    | Tighter padding/spacing                          |
@@ -234,14 +261,15 @@ dotnet publish InformationBox/InformationBox.csproj -c Release
 
 ## Feature Flags
 
-```json
-"featureFlags": {
-  "showLocalSites": true,
-  "showHelp": true,
-  "showContacts": true,
-  "showHealth": false
-}
-```
+All flags are on by default.
+
+| Property | Shows |
+| --- | --- |
+| `showLocalSites` | Local sites on the Support tab |
+| `showHelp` | Links in the `Help` section |
+| `showContacts` | Contacts on the Support tab |
+| `showHealth` | Health tab |
+| `showOtp` | OTP tab |
 
 ## Links, Zones, and Local Sites
 
@@ -260,10 +288,15 @@ dotnet publish InformationBox/InformationBox.csproj -c Release
 Use a built-in action's `id` to change its order or visibility from a protected machine config. For actions that do not require administrator rights, you can also change the name, description, confirmation text, and category. Configured `command` and `requiresAdmin` values are ignored. Actions without a built-in `id` are not executed.
 
 Elevation behavior:
-- The portable build does not trigger UAC prompts; actions marked `requiresAdmin: true` run without elevation and may fail if the process isn't already elevated.
+- The default build does not trigger UAC prompts. Actions marked `requiresAdmin: true` can run only when Information Box itself is already running as administrator. Otherwise **Run** is disabled and the user is told to contact IT support.
 - Runtime JSON cannot enable UAC prompts. A custom build can set `allowElevation` in the embedded `Assets/config.default.json` before compilation.
 - The app invokes the system copy of Windows PowerShell for elevated actions. Output and errors remain in the separate PowerShell window until the user presses Enter; the Troubleshoot tab then records the exit status. Elevated output is not written to the invoking user's temporary directory.
 - The embedded `allowElevation` setting controls prompts initiated by Information Box. The built-in SFC and DISM actions follow this setting.
+
+Results and safety:
+- An action stops at the first failed step and shows **Failed** with the error. It reports **Success** only when every required step worked.
+- Outlook is asked to close so it can offer to save drafts. If it stays open, the action stops without force-closing it. Teams actions do force-close Teams and say so before they start.
+- **Clear Office cache** requires Office apps to be closed. It renames the document cache to `OfficeFileCache.backup-<date>` because the cache can hold changes that have not been uploaded, and it leaves recoverable unsaved drafts alone. Delete the backup once everything has synced.
 
 ```json
 "fixes": [
@@ -279,23 +312,23 @@ Elevation behavior:
 ]
 ```
 
-Built-ins (29 actions; 8 marked as requiring administrator rights in the catalog):
+Built-ins (29 actions; 9 marked as requiring administrator rights in the catalog):
 
 | ID | Description | Requires admin (catalog) |
 | --- | --- | --- |
 | restart-onedrive | Close and start OneDrive to fix simple sync glitches. | No |
 | reset-onedrive | Reset OneDrive and re-sync files. | No |
 | restart-teams | Close and restart Microsoft Teams. | No |
-| reset-teams-cache | Clear Teams cache. | No |
+| reset-teams-cache | Clears Teams cache and local settings, then restarts Teams. | No |
 | clear-edge-cache | Opens Edge cache clear dialog. | No |
 | clear-chrome-cache | Opens Chrome cache clear dialog. | No |
 | clear-firefox-cache | Opens Firefox cache clear dialog. | No |
 | restart-outlook | Close and restart Microsoft Outlook. | No |
-| clear-outlook-cache | Clears Outlook autocomplete and temporary files. | No |
+| clear-outlook-cache | Clears Outlook autocomplete suggestions and cached settings. | No |
 | repair-outlook-teams-addin | Re-registers the Teams meeting add-in for Outlook. | No |
-| clear-office-cache | Remove Office document cache and unsaved recovery files. | No |
+| clear-office-cache | Resets the Office document cache. Keeps a backup and unsaved drafts. | No |
 | release-renew-ip | Releases and renews IP address from DHCP. | No |
-| reset-vpn-adapter | Disables/enables VPN adapters to clear stale tunnels. | No |
+| reset-vpn-adapter | Disables/enables VPN adapters to clear stale tunnels (requires admin). | Yes |
 | test-connectivity | Tests network connectivity to common endpoints. | No |
 | wsreset | Runs wsreset to clear Store cache. | No |
 | restart-explorer | Restarts Windows Explorer (taskbar, desktop). | No |
@@ -324,10 +357,21 @@ Placeholders are replaced with PowerShell-safe single-quoted literals from the a
 
 ```json
 "passwordPolicy": {
-  "onPremDays": 360,
-  "cloudDays": 180
+  "onPremDays": 90,
+  "cloudDays": 0,
+  "notifyDays": 14,
+  "changeUrl": "https://aka.ms/sspr"
 }
 ```
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `onPremDays` | 360 | Maximum password age for Active Directory accounts, used only when the domain can't be reached |
+| `cloudDays` | 180 | Maximum password age for cloud-only accounts. `0` means passwords don't expire |
+| `notifyDays` | 14 | Warn once a day from this many days before expiry. `0` turns the warning off |
+| `changeUrl` | | Adds a **Change password** button to the warning |
+
+The expiry date comes from the domain whenever it can be reached, including fine-grained password policies. Otherwise it is calculated from the number of days above and shown as estimated.
 
 ## Tenant Overrides
 
@@ -339,6 +383,8 @@ Placeholders are replaced with PowerShell-safe single-quoted literals from the a
   }
 }
 ```
+
+For `branding`, `layout`, `featureFlags`, `passwordPolicy` and `health`, an override changes only the properties it lists. For everything else, such as `links`, it replaces the whole section.
 
 ## Technical Architecture
 
@@ -355,7 +401,7 @@ flowchart TD
     G --> H[Create MainWindow]
     H --> I[Load Cached Data<br/>instant display]
     I --> J[Choose Password Provider]
-    J --> K{AAD Joined +<br/>ClientId?}
+    J --> K{Entra joined +<br/>ClientId?}
     K -->|Yes| L[GraphPasswordAgeProvider<br/>Graph + LDAP hybrid]
     K -->|No| M[LdapPasswordAgeProvider<br/>On-prem AD only]
     L --> N[Fetch Live Data]
@@ -376,10 +422,10 @@ flowchart TD
 
 To enable Graph API integration for enhanced user profile and password status:
 
-1. **Register Application** in Azure Portal > Azure Active Directory > App registrations
+1. **Register Application** in the Microsoft Entra admin center > App registrations
 2. **Configure Redirect URI**: Set "Public client/native" with URI:
    ```
-   https://login.microsoftonline.com/common/oauth2/nativeclient
+   ms-appx-web://microsoft.aad.brokerplugin/{client-id}
    ```
 3. **Enable Public Client**: Set "Allow public client flows" to **Yes**
 4. **Add Permission**: Microsoft Graph > Delegated > `User.Read`
@@ -436,64 +482,16 @@ flowchart TD
 | Domain Joined only           | `LdapPasswordAgeProvider`  | On-prem only                  |
 | Not joined                   | None                       | No password detection         |
 
-#### Hybrid Password Detection (Graph + LDAP)
+#### Synced and cloud-only accounts
 
-For organizations using Azure AD Connect, the app performs **hybrid detection**:
+| Account | Expiry date |
+| --- | --- |
+| Synced from Active Directory | Read from the domain (`msDS-UserPasswordExpiryTimeComputed`). When the domain can't be reached, estimated from the last change in Microsoft Graph and `onPremDays`. |
+| Cloud-only | Calculated from the last change in Microsoft Graph and `cloudDays`, or "Never expires" when the account has `DisablePasswordExpiration`. |
 
-```mermaid
-flowchart TD
-    A[Query Graph API /me] --> B[Get User Data]
-    B --> C[lastPasswordChangeDateTime]
-    B --> D[onPremisesSyncEnabled]
-    B --> E[passwordPolicies]
+Synced accounts normally carry `DisablePasswordExpiration` in the cloud whatever Active Directory says, so that flag is ignored for them.
 
-    E --> F{passwordPolicies contains<br/>DisablePasswordExpiration?}
-    F -->|Yes| G[neverExpires = true]
-    F -->|No| H{Account synced?<br/>onPremisesSyncEnabled}
-
-    H -->|Yes| I[Query LDAP for<br/>userAccountControl]
-    H -->|No| J[Cloud-only account]
-
-    I --> K{UAC flag 0x10000<br/>DONT_EXPIRE_PASSWORD?}
-    K -->|Set| G
-    K -->|Not set| L[Password expires]
-
-    G --> M[Display: Never expires]
-    L --> N{Account Type?}
-    J --> N
-
-    N -->|Synced| O[Use OnPremDays<br/>default: 360]
-    N -->|Cloud-only| P[Use CloudDays<br/>default: 180]
-
-    O --> Q[Calculate days remaining]
-    P --> Q
-
-    style A fill:#4a90d9,color:#fff
-    style G fill:#28a745,color:#fff
-    style M fill:#28a745,color:#fff
-    style I fill:#ffc107,color:#000
-```
-
-**Why Hybrid Detection?**
-Azure AD's `passwordPolicies` often doesn't reflect the on-premises AD "Password never expires" checkbox for synced accounts. The hybrid approach ensures accurate detection by checking both sources.
-
-**Key Files:**
-- `Services/GraphPasswordAgeProvider.cs` - Hybrid provider with LDAP fallback
-- `Services/LdapPasswordAgeProvider.cs` - Pure LDAP provider
-
-#### LDAP UAC Flag Reference
-
-The `userAccountControl` attribute contains account flags:
-
-| Flag                   | Value             | Meaning                |
-| ---------------------- | ----------------- | ---------------------- |
-| `DONT_EXPIRE_PASSWORD` | `0x10000` (65536) | Password never expires |
-
-```csharp
-// Detection code
-const int DontExpire = 0x10000;
-var neverExpires = (uac & DontExpire) == DontExpire;
-```
+If a lookup fails, the last known status stays on screen and is marked as saved data. The status refreshes every hour and after the network changes. These refreshes never open a sign-in window.
 
 ### Device Join Detection
 
@@ -584,7 +582,7 @@ flowchart TD
 ### Log Location
 
 ```
-%APPDATA%\InformationBox\logs\log.txt
+%LOCALAPPDATA%\InformationBox\logs\log.txt
 ```
 
 Contains: authentication events, provider selection, LDAP queries, command execution results.
@@ -597,8 +595,10 @@ Contains: authentication events, provider selection, LDAP queries, command execu
 
 ### Project layout
 ```
+Build/                # package build script and settings
+Deployment/           # configuration install script
 InformationBox/
-├─ Assets/            # logo, icon, default config
+├─ Assets/            # logo, icon, default and example config
 ├─ Config/            # strongly-typed config records & enums
 ├─ Services/          # Graph/LDAP/device helpers
 ├─ Themes/            # XAML theme resources

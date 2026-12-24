@@ -99,10 +99,49 @@ public static class ThemeManager
         themeDictionary[ThemeResourceKey] = normalizedName;
 
         appResources.MergedDictionaries.Add(themeDictionary);
+        ApplyAccent(appResources);
         CurrentTheme = normalizedName;
 
         Logger.Info($"Applied theme: {normalizedName}");
         ThemeApplied?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Gets or sets the configured accent color that replaces the accent of every theme.
+    /// </summary>
+    internal static string? AccentColor { get; set; }
+
+    private static void ApplyAccent(ResourceDictionary resources)
+    {
+        resources.Remove("AccentBrush");
+        resources.Remove("AccentForegroundBrush");
+        if (string.IsNullOrWhiteSpace(AccentColor))
+            return;
+
+        try
+        {
+            var accent = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(AccentColor);
+            resources["AccentBrush"] = new System.Windows.Media.SolidColorBrush(accent);
+            resources["AccentForegroundBrush"] = GetLuminance(accent) > 0.18
+                ? System.Windows.Media.Brushes.Black
+                : System.Windows.Media.Brushes.White;
+        }
+        catch (FormatException)
+        {
+            Logger.Error($"Ignoring branding.primaryColor '{AccentColor}': not a valid color.");
+        }
+    }
+
+    /// <summary>Calculates WCAG relative luminance.</summary>
+    internal static double GetLuminance(System.Windows.Media.Color color)
+    {
+        static double Channel(byte value)
+        {
+            var c = value / 255d;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
     }
 
     /// <summary>

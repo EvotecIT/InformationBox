@@ -4,8 +4,8 @@
     <!-- Light Theme -->
 
     <!-- Accent Colors - softer blue to match subtle UI -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#3b82f6" />
-    <SolidColorBrush x:Key="AccentBrushDark" Color="#2563eb" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#2563eb" />
+    <SolidColorBrush x:Key="AccentBrushDark" Color="#1d4ed8" />
     <SolidColorBrush x:Key="AccentBrushLight" Color="#dbeafe" />
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="White" />
     <Color x:Key="AccentShadowColor">#3b82f6</Color>
@@ -16,7 +16,7 @@
     <!-- Text Colors -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0f172a" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#475569" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#94a3b8" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#5b6b80" />
     <SolidColorBrush x:Key="TextLabelBrush" Color="#64748b" />
 
     <!-- Cards -->
@@ -30,7 +30,7 @@
     <SolidColorBrush x:Key="StatusCardDividerBrush" Color="#c7d7ed" />
     <SolidColorBrush x:Key="StatusCardLabelBrush" Color="#4b5c7a" />
     <SolidColorBrush x:Key="StatusCardValueBrush" Color="#1e3a5f" />
-    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#6b7d99" />
+    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#566985" />
 
     <!-- Tabs -->
     <SolidColorBrush x:Key="TabInactiveForegroundBrush" Color="#64748b" />

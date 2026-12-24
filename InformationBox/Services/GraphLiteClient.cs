@@ -252,8 +252,7 @@ public sealed class GraphUser
     /// Returns true if the <see cref="PasswordPolicies"/> contains "DisablePasswordExpiration".
     /// </summary>
     /// <remarks>
-    /// This checks the Azure AD policy. For synced accounts, also check LDAP UAC flag.
-    /// See <see cref="GraphPasswordAgeProvider.CheckLdapNeverExpiresAsync(System.Threading.CancellationToken)"/> for hybrid detection.
+    /// Only meaningful for cloud-only accounts. Synced accounts normally carry this flag whatever Active Directory says.
     /// </remarks>
     public bool PasswordNeverExpires =>
         PasswordPolicies?.Contains("DisablePasswordExpiration", StringComparison.OrdinalIgnoreCase) == true;

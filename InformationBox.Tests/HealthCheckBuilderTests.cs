@@ -30,7 +30,7 @@ public class HealthCheckBuilderTests
 
         var updated = HealthCheckBuilder.WithJoinState(rows, tenant);
 
-        Assert.Equal("AzureAdJoined", updated.Single(r => r.Label == HealthCheckBuilder.JoinStateLabel).Value);
+        Assert.Equal("Entra joined", updated.Single(r => r.Label == HealthCheckBuilder.JoinStateLabel).Value);
     }
 
     [Fact]
@@ -58,10 +58,10 @@ public class HealthCheckBuilderTests
             cancellationToken: CancellationToken.None);
 
         Assert.Equal(HealthCheckBuilder.JoinStateLabel, rows[0].Label);
-        Assert.Equal("AzureAdJoined", rows[0].Value);
+        Assert.Equal("Entra joined", rows[0].Value);
 
         Assert.Contains(rows, r => r.Label == HealthCheckBuilder.ConnectionLabel && r.Value == "Wi-Fi");
-        Assert.Contains(rows, r => r.Label == HealthCheckBuilder.VpnLabel && r.Value == "No");
+        Assert.Contains(rows, r => r.Label == HealthCheckBuilder.VpnLabel && r.Value == "Not connected");
         Assert.Contains(rows, r => r.Label == "Internet" && r.Value == "OK (5 ms)");
         Assert.Contains(rows, r => r.Label == HealthCheckBuilder.DiskSpaceLabel && r.Value == "Unknown");
         Assert.Contains(rows, r => r.Label == HealthCheckBuilder.WindowsUpdateLabel && r.Value == "2025-01-01");

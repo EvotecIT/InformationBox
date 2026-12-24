@@ -17,13 +17,13 @@ public sealed record LayoutOptions
     /// Gets the default window width in pixels.
     /// </summary>
     [JsonPropertyName("defaultWidth")]
-    public int DefaultWidth { get; init; } = 680;
+    public int DefaultWidth { get; init; } = 700;
 
     /// <summary>
     /// Gets the default window height in pixels.
     /// </summary>
     [JsonPropertyName("defaultHeight")]
-    public int DefaultHeight { get; init; } = 440;
+    public int DefaultHeight { get; init; } = 520;
 
     /// <summary>
     /// Gets the preferred monitor corner where the window should appear.
@@ -161,11 +161,11 @@ public enum MultiMonitorBehavior
     /// </summary>
     Primary,
     /// <summary>
-    /// Uses the display that currently has user focus.
+    /// Uses the display that contains the mouse pointer.
     /// </summary>
     Active,
     /// <summary>
-    /// Targets a specific display index.
+    /// Not supported; treated as <see cref="Active"/> so that existing files keep loading.
     /// </summary>
     DisplayIndex
 }

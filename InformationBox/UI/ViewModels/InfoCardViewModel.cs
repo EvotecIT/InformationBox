@@ -25,14 +25,17 @@ public sealed record InfoCardViewModel(
     /// <summary>
     /// Human-friendly join text for the pill badge.
     /// </summary>
-    public string JoinTypeLabel => JoinType switch
+    public string JoinTypeLabel => DescribeJoinType(JoinType);
+
+    /// <summary>Gets the name shown to users for a join type.</summary>
+    internal static string DescribeJoinType(TenantJoinType joinType) => joinType switch
     {
-        TenantJoinType.AzureAdJoined => "Azure AD joined",
-        TenantJoinType.HybridAzureAdJoined => "Hybrid Azure AD joined",
+        TenantJoinType.AzureAdJoined => "Entra joined",
+        TenantJoinType.HybridAzureAdJoined => "Entra hybrid joined",
         TenantJoinType.DomainJoined => "Domain joined",
-        TenantJoinType.WorkplaceJoined => "Workplace joined",
+        TenantJoinType.WorkplaceJoined => "Entra registered",
         TenantJoinType.Workgroup => "Workgroup",
-        _ => "Join unknown"
+        _ => "Unknown"
     };
 
     /// <summary>

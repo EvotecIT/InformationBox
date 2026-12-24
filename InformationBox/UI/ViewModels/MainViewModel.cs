@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows;
 using AuthIMO.Models;
@@ -32,6 +34,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private NetworkStatus _networkStatus;
     private DateTime? _lastUpdated;
     private bool _isUsingCachedData;
+    private bool _passwordChecked;
+    private UserIdentity? _identity;
+    private bool _identityFromCache;
     private TenantContext? _currentTenant;
 
     private CancellationTokenSource? _healthRefreshCancellation;
@@ -50,6 +55,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _fixSuccess;
     private CancellationTokenSource? _fixCancellation;
     private string _fixSearchText = string.Empty;
+    private bool _fixFailed;
+    private readonly bool _isProcessElevated;
 
     private readonly record struct HealthNetworkCacheKey(
         string ConnectionType,
@@ -64,7 +71,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="source">Identifier describing where the config originated.</param>
     /// <param name="userSettings">User settings for persistence.</param>
     public MainViewModel(AppConfig config, string source, UserSettings userSettings)
+        : this(config, source, userSettings, Environment.IsPrivilegedProcess)
     {
+    }
+
+    internal MainViewModel(AppConfig config, string source, UserSettings userSettings, bool isProcessElevated)
+    {
+        _isProcessElevated = isProcessElevated;
         Config = config;
         ConfigSource = source;
         _userSettings = userSettings;
@@ -76,7 +89,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ProductName = config.Branding.ProductName;
         CurrentZone = ResolveZone(config);
         Links = new ReadOnlyCollection<LinkEntry>(config.Links
-            .Where(l => l.Visible)
+            .Where(l => l.Visible && (config.FeatureFlags.ShowHelp || l.Section != LinkSection.Help))
             .OrderBy(l => l.Order)
             .ToArray());
         LocalSites = new ReadOnlyCollection<LocalSite>(config.LocalSites
@@ -84,29 +97,33 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .OrderBy(s => s.Order)
             .ToArray());
         Contacts = new ReadOnlyCollection<ContactEntry>(config.Contacts.ToArray());
-        Fixes = new ReadOnlyCollection<FixAction>(FixRegistry.BuildFixes(config.Fixes).ToList());
+        Fixes = new ReadOnlyCollection<FixAction>(FixRegistry.BuildFixes(config.Fixes)
+            // Without a support address there is nobody to send the message to; "Collect logs" stays available.
+            .Where(f => !string.IsNullOrWhiteSpace(config.Branding.SupportEmail) || !f.Command.Contains("{{SUPPORT_EMAIL}}", StringComparison.Ordinal))
+            .ToList());
         PrimaryLink = Links.FirstOrDefault();
         _networkStatus = NetworkInfoProvider.GetCurrentStatus();
         InfoCard = new InfoCardViewModel(Environment.MachineName, null, null, TenantJoinType.Unknown, source);
-        PasswordStatus = new PasswordStatusViewModel(null, null, null, false, false);
-        OtpViewModel = new OtpMiniViewModel(userSettings);
-        OtpViewModel.RequestDeleteAccount += OnOtpDeleteRequested;
+        PasswordStatus = new PasswordStatusViewModel(new PasswordAgeResult(null, null, null), config.PasswordPolicy.NotifyDays, DateTimeOffset.UtcNow);
+        if (config.FeatureFlags.ShowOtp)
+        {
+            OtpViewModel = new OtpMiniViewModel(userSettings);
+            OtpViewModel.RequestDeleteAccount += OnOtpDeleteRequested;
+        }
         LinkCommand = new RelayCommand<string>(OpenUrl);
         LocalSiteCommand = new RelayCommand<string>(OpenUrl);
         CopyTextCommand = new RelayCommand<string>(CopyToClipboard);
         OpenSettingsCommand = new RelayCommand<string>(OpenUrl);
-        RefreshCommand = new RelayCommand(Refresh, () => !IsRefreshing);
+        RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(interactive: true), () => !IsRefreshing);
 
         // Troubleshoot commands
-        RunSelectedFixCommand = new AsyncRelayCommand(RunSelectedFixAsync, () => SelectedFix != null && !IsFixRunning);
+        RunSelectedFixCommand = new AsyncRelayCommand(RunSelectedFixAsync, () => CanRunFix);
         CancelFixCommand = new RelayCommand(CancelFix, () => IsFixRunning && !_isElevatedFixRunning);
-        ToggleFixCommand = new RelayCommand(ToggleFix, () => (SelectedFix != null || IsFixRunning) && !_isElevatedFixRunning);
+        ToggleFixCommand = new RelayCommand(ToggleFix, () => (CanRunFix || IsFixRunning) && !_isElevatedFixRunning);
         ClearOutputCommand = new RelayCommand(ClearOutput);
-        SelectFixCommand = new RelayCommand<FixAction>(SelectFix);
 
         // Build grouped fixes for the troubleshoot tab
-        FixesByCategory = BuildFixesByCategory();
-        PrimaryColor = config.Branding.PrimaryColor;
+        FixesView = CreateFixesView();
         OverviewRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         IdentityRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         NetworkRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
@@ -138,6 +155,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// Gets the resolved zone (from domain→zone mappings).
     /// </summary>
     public string CurrentZone { get; }
+
+    /// <summary>
+    /// Gets the line below the title: this computer and, when known, its site.
+    /// </summary>
+    public string HeaderSubtitle => HasZone ? $"{Environment.MachineName} · {CurrentZone}" : Environment.MachineName;
 
     /// <summary>
     /// True when a zone mapping was found.
@@ -200,6 +222,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand RefreshCommand { get; }
 
     /// <summary>
+    /// Gets the caption of the refresh button.
+    /// </summary>
+    public string RefreshButtonText => _isRefreshing ? "Refreshing..." : "Refresh";
+
+    /// <summary>
     /// Gets whether a refresh operation is in progress.
     /// </summary>
     public bool IsRefreshing
@@ -211,6 +238,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _isRefreshing = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(RefreshButtonText));
             }
         }
     }
@@ -228,7 +256,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets the OTP mini view-model for the OTP tab.
     /// </summary>
-    public OtpMiniViewModel OtpViewModel { get; }
+    public OtpMiniViewModel? OtpViewModel { get; }
+
+    /// <summary>
+    /// Gets whether the one-time password tab is available.
+    /// </summary>
+    public bool ShowOtpTab => OtpViewModel is not null;
 
     /// <summary>
     /// Gets the condensed device rows shown on the Status tab.
@@ -271,6 +304,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _networkStatus = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(PrimaryIpv4));
+            OnPropertyChanged(nameof(HasIpv4));
         }
     }
 
@@ -282,7 +316,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Primary IPv4 used for copy actions.
     /// </summary>
-    public string PrimaryIpv4 => NetworkStatus.Ipv4Address ?? "Unknown";
+    public string PrimaryIpv4 => NetworkStatus.Ipv4Address ?? "None";
+
+    /// <summary>
+    /// Gets whether there is an address to copy.
+    /// </summary>
+    public bool HasIpv4 => NetworkStatus.Ipv4Address is not null;
 
     /// <summary>
     /// Gets a value indicating whether identity data came from Microsoft Graph.
@@ -306,15 +345,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets a human-readable string for when data was last updated.
     /// </summary>
-    public string LastUpdatedText
-    {
-        get
-        {
-            if (_lastUpdated == null) return string.Empty;
-            var prefix = _isUsingCachedData ? "Cached: " : "Updated: ";
-            return prefix + _lastUpdated.Value.ToString("g");
-        }
-    }
+    public string LastUpdatedText =>
+        _lastUpdated is { } at ? $"{(_isUsingCachedData ? "Last known, from" : "Updated")} {at.ToLocalTime():g}" : string.Empty;
 
     /// <summary>
     /// Gets whether the current data is from cache (offline mode).
@@ -333,32 +365,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets the label describing the identity source.
     /// </summary>
-    public string IdentitySourceLabel => IdentityFromGraph ? "Account (Online)" : "Account (Local)";
+    public string IdentitySourceLabel => IdentityFromGraph || _identityFromCache ? "Work or school account" : "Windows account";
 
     /// <summary>
     /// Gets the caption expanding on the identity source.
     /// </summary>
-    public string IdentitySourceCaption => IdentityFromGraph ? "Synced from Microsoft Graph" : "Read from Windows session";
+    public string IdentitySourceCaption => IdentityFromGraph ? "From Microsoft Graph"
+        : _identityFromCache ? "Saved from an earlier online check"
+        : "From this Windows session";
 
     /// <summary>
-    /// Gets a value indicating whether the password health card should be displayed.
+    /// Gets a value indicating whether the Health tab should be displayed.
     /// </summary>
-    public bool ShowPasswordHealth => Config.FeatureFlags.ShowHealth;
+    public bool ShowHealthTab => Config.FeatureFlags.ShowHealth;
 
     /// <summary>
     /// Shows a banner when password data is unavailable.
     /// </summary>
-    public bool ShowPasswordUnavailable => !(PasswordStatus.IsValid || PasswordStatus.NeverExpires);
+    public bool ShowPasswordUnavailable =>
+        _passwordChecked && !PasswordStatus.IsValid && _currentTenant is { } tenant &&
+        (tenant.DomainJoined || (tenant.AzureAdJoined && !string.IsNullOrWhiteSpace(Config.Auth.ClientId)));
+
+    /// <summary>
+    /// Gets the caption shown below the password headline.
+    /// </summary>
+    public string PasswordCaption => !PasswordStatus.IsValid && !_passwordChecked ? "Checking..." : PasswordStatus.StatusText;
+
+    /// <summary>
+    /// Gets whether a page for changing the password is configured.
+    /// </summary>
+    public bool HasPasswordChangeUrl => UrlLauncher.IsAllowedDestination(Config.PasswordPolicy.ChangeUrl ?? string.Empty);
 
     /// <summary>
     /// Shows a banner when identity rows are empty.
     /// </summary>
     public bool ShowIdentityUnavailable => IdentityRows.Count == 0;
-
-    /// <summary>
-    /// Shows when both identity and password data are missing (likely offline).
-    /// </summary>
-    public bool ShowOfflineBanner => ShowIdentityUnavailable && ShowPasswordUnavailable;
 
     /// <summary>
     /// Gets a value indicating whether any links are available.
@@ -397,36 +438,33 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _fixSearchText = value;
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(FilteredFixesByCategory));
+                FixesView.Refresh();
             }
         }
     }
 
     /// <summary>
-    /// Gets the fixes organized by category for the troubleshoot tab.
+    /// Gets the actions grouped by category and filtered by <see cref="FixSearchText"/>.
     /// </summary>
-    public IReadOnlyList<FixCategoryGroup> FixesByCategory { get; }
+    public ICollectionView FixesView { get; }
 
-    /// <summary>
-    /// Gets the filtered fixes based on search text.
-    /// </summary>
-    public IReadOnlyList<FixCategoryGroup> FilteredFixesByCategory
+    private ICollectionView CreateFixesView()
     {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(_fixSearchText))
-                return FixesByCategory;
+        var view = new ListCollectionView(Fixes.OrderBy(f => f.Category).ThenBy(f => f.Order).ToList());
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(FixAction.Category), new CategoryNameConverter()));
+        view.Filter = item => item is FixAction fix && (string.IsNullOrWhiteSpace(_fixSearchText) ||
+            fix.Name.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase) ||
+            fix.Description?.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase) == true);
+        return view;
+    }
 
-            return FixesByCategory
-                .Select(g => new FixCategoryGroup(
-                    g.Name,
-                    g.Actions.Where(a =>
-                        (!string.IsNullOrWhiteSpace(a.Name) && a.Name.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase)) ||
-                        (!string.IsNullOrWhiteSpace(a.Description) && a.Description.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase)))
-                    .ToArray()))
-                .Where(g => g.Actions.Count > 0)
-                .ToArray();
-        }
+    private sealed class CategoryNameConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+            value is FixCategory category ? GetCategoryDisplayName(category) : string.Empty;
+
+        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>
@@ -440,9 +478,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (_selectedFix != value)
             {
                 _selectedFix = value;
+                if (!IsFixRunning)
+                {
+                    ClearOutput();
+                }
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasSelectedFix));
+                OnPropertyChanged(nameof(HasNoSelectedFix));
                 OnPropertyChanged(nameof(SelectedFixAdminText));
+                OnPropertyChanged(nameof(CanRunFix));
                 OnPropertyChanged(nameof(ShowFixAdminIcon));
                 CommandManager.InvalidateRequerySuggested();
             }
@@ -455,9 +499,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool HasSelectedFix => _selectedFix != null;
 
     /// <summary>
+    /// Gets whether the hint to select an action is shown.
+    /// </summary>
+    public bool HasNoSelectedFix => _selectedFix == null;
+
+    /// <summary>
+    /// Gets whether another action can be selected. The list is locked while one is running,
+    /// so the output always belongs to the action shown above it.
+    /// </summary>
+    public bool IsFixIdle => !_isFixRunning;
+
+    /// <summary>
     /// Gets text indicating if the selected fix requires admin.
     /// </summary>
-    public string SelectedFixAdminText => _selectedFix?.RequiresAdmin == true ? "Requires administrator" : "";
+    public string SelectedFixAdminText => _selectedFix?.RequiresAdmin != true
+        ? string.Empty
+        : IsBlockedByElevation(_selectedFix)
+            ? "Requires administrator rights, which aren't available here. Contact IT support."
+            : "Requires administrator";
+
+    private bool IsBlockedByElevation(FixAction fix) =>
+        fix.RequiresAdmin && !_isProcessElevated && !Config.Security.AllowElevation;
 
     /// <summary>
     /// Gets whether a fix is currently running.
@@ -471,6 +533,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _isFixRunning = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(IsFixIdle));
                 OnPropertyChanged(nameof(CanRunFix));
                 OnPropertyChanged(nameof(FixButtonText));
                 OnPropertyChanged(nameof(ShowFixAdminIcon));
@@ -481,7 +544,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets whether a fix can be run (selected and not running).
     /// </summary>
-    public bool CanRunFix => _selectedFix != null && !_isFixRunning;
+    public bool CanRunFix => _selectedFix != null && !_isFixRunning && !IsBlockedByElevation(_selectedFix);
 
     /// <summary>
     /// Gets the output from the last/current fix execution.
@@ -501,6 +564,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// Gets whether there is any fix output to display.
     /// </summary>
     public bool HasFixOutput => !string.IsNullOrWhiteSpace(_fixOutput);
+
+    /// <summary>
+    /// Gets a value indicating whether the last fix failed or was cancelled.
+    /// </summary>
+    public bool FixFailed
+    {
+        get => _fixFailed;
+        private set
+        {
+            _fixFailed = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// Gets whether the last fix execution was successful.
@@ -546,16 +622,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ClearOutputCommand { get; }
 
     /// <summary>
-    /// Command to select a fix action.
-    /// </summary>
-    public ICommand SelectFixCommand { get; }
-
-    /// <summary>
-    /// Gets the client ID from config for convenience bindings.
-    /// </summary>
-    public string ClientId => Config.Auth.ClientId;
-
-    /// <summary>
     /// Gets the list of available themes.
     /// </summary>
     public IReadOnlyList<string> AvailableThemes => ThemeManager.AvailableThemes;
@@ -591,18 +657,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Updates the theme from system preference without saving (for auto-switch).
-    /// </summary>
-    public void UpdateThemeFromSystem(string theme)
-    {
-        if (_selectedTheme != theme)
-        {
-            _selectedTheme = theme;
-            OnPropertyChanged(nameof(SelectedTheme));
-        }
-    }
-
-    /// <summary>
     /// Updates the tenant context, refreshing overview and network rows.
     /// </summary>
     /// <param name="context">Tenant information detected at runtime.</param>
@@ -629,15 +683,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="status">Password age calculation result.</param>
     public void UpdatePasswordStatus(PasswordAgeResult status)
     {
-        PasswordStatus = PasswordStatusViewModel.From(status);
+        PasswordStatus = new PasswordStatusViewModel(status, Config.PasswordPolicy.NotifyDays, DateTimeOffset.UtcNow);
         OnPropertyChanged(nameof(PasswordStatus));
+        OnPropertyChanged(nameof(PasswordCaption));
         OnPropertyChanged(nameof(ShowPasswordUnavailable));
     }
-
-    /// <summary>
-    /// Gets the primary brand color applied to accent UI.
-    /// </summary>
-    public string PrimaryColor { get; }
 
     /// <summary>
     /// Gets the logo path or URL configured in branding.
@@ -668,8 +718,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// Updates the identity rows from either Graph or environment data.
     /// </summary>
     /// <param name="identity">Identity payload to surface.</param>
-    public void UpdateIdentity(UserIdentity identity)
+    public void UpdateIdentity(UserIdentity identity) => UpdateIdentity(identity, fromCache: false);
+
+    private void UpdateIdentity(UserIdentity identity, bool fromCache)
     {
+        _identity = identity;
+        _identityFromCache = fromCache;
         IdentityFromGraph = identity.IsGraphBacked;
         IdentityRows = BuildIdentity(identity);
         PrimaryUpn = identity.UserPrincipalName ?? identity.PrimaryEmail ?? Environment.UserName;
@@ -679,42 +733,82 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IdentityRows));
         OnPropertyChanged(nameof(PrimaryUpn));
         OnPropertyChanged(nameof(ShowIdentityUnavailable));
-        OnPropertyChanged(nameof(ShowOfflineBanner));
     }
 
-    private void Refresh()
+    /// <summary>
+    /// Gets or sets the online or directory lookup for password and identity.
+    /// The argument says whether the lookup may show a sign-in window.
+    /// </summary>
+    internal Func<bool, Task<StatusLookupResult>>? StatusLookup { get; set; }
+
+    /// <summary>Raised on the UI thread after a password lookup finished.</summary>
+    internal event EventHandler? PasswordStatusRefreshed;
+
+    /// <summary>
+    /// Refreshes network, health, password and identity information.
+    /// </summary>
+    /// <param name="interactive">Whether a sign-in window may be shown when silent sign-in fails.</param>
+    internal async Task RefreshAsync(bool interactive)
     {
-        if (IsRefreshing)
+        if (IsRefreshing || _disposed)
             return;
 
         IsRefreshing = true;
-
         try
         {
-            // Refresh network status
-            NetworkStatus = NetworkInfoProvider.GetCurrentStatus();
+            NetworkStatus = await Task.Run(NetworkInfoProvider.GetCurrentStatus);
             NetworkRows = BuildNetwork(NetworkStatus);
             StatusNetworkRows = BuildStatusNetworkRows(NetworkStatus);
-
             OnPropertyChanged(nameof(NetworkRows));
             OnPropertyChanged(nameof(StatusNetworkRows));
+            ScheduleHealthRefresh(force: interactive);
 
-            ScheduleHealthRefresh();
-
-            // Update timestamp and save to cache
-            MarkAsLiveData();
-            _ = SaveToCacheAsync();
-
-            Logger.Info("Data refreshed successfully");
+            if (StatusLookup is { } lookup)
+            {
+                await ApplyLookupAsync(await lookup(interactive));
+            }
         }
         catch (Exception ex)
         {
-            Logger.Error($"Refresh failed: {ex.Message}");
+            Logger.Error("Refresh failed", ex);
+            await ApplyLookupAsync(new StatusLookupResult(new PasswordAgeResult(null, null, null), null));
         }
         finally
         {
             IsRefreshing = false;
         }
+    }
+
+    // A failed lookup must never replace the last known status with "unavailable".
+    internal async Task ApplyLookupAsync(StatusLookupResult result)
+    {
+        if (_disposed)
+            return;
+
+        _passwordChecked = true;
+        var known = PasswordStatus.Result;
+        UpdatePasswordStatus(result.Password.HasData ? PasswordAgeResult.PreferExact(known, result.Password) : known);
+        if (result.Identity is not null)
+        {
+            UpdateIdentity(result.Identity);
+        }
+
+        if (result.Password.HasData || !known.HasData)
+        {
+            IsUsingCachedData = false;
+            LastUpdated = DateTime.UtcNow;
+        }
+        else
+        {
+            IsUsingCachedData = true;
+        }
+
+        if (result.Password.HasData || result.Identity is not null)
+        {
+            await SaveToCacheAsync();
+        }
+
+        PasswordStatusRefreshed?.Invoke(this, EventArgs.Empty);
     }
 
     private static void OpenUrl(string? url)
@@ -736,20 +830,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private static ReadOnlyCollection<InfoRow> BuildOverview(TenantContext ctx)
+    private ReadOnlyCollection<InfoRow> BuildOverview(TenantContext ctx)
     {
         var rows = new List<InfoRow>
         {
             new("Machine", Environment.MachineName),
             new("User", Environment.UserName),
             new("Domain", Environment.UserDomainName),
-            new("Join", DescribeJoinType(ctx.JoinType)),
+            new("Join state", InfoCardViewModel.DescribeJoinType(ctx.JoinType)),
             new("Tenant", ctx.TenantName ?? "Unknown"),
-            new("TenantId", ctx.TenantId ?? "Unknown")
+            new("Tenant ID", ctx.TenantId ?? "Unknown"),
+            new("App version", AppVersion),
+            new("Configuration", DescribeConfigSource())
         };
 
         return new ReadOnlyCollection<InfoRow>(rows);
     }
+
+    private static string AppVersion =>
+        Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "Unknown";
+
+    private string DescribeConfigSource()
+    {
+        var source = ConfigSource == "embedded-default" ? "Built-in defaults" : ConfigSource;
+        return HasConfigWarning ? $"{source} (a configuration file was skipped; see the log)" : source;
+    }
+
+    /// <summary>
+    /// Gets or sets whether a configuration file was found but could not be used.
+    /// </summary>
+    internal bool HasConfigWarning { get; set; }
 
     private static ReadOnlyCollection<InfoRow> BuildStatusDeviceRows(TenantContext ctx)
     {
@@ -773,9 +884,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var rows = new List<InfoRow>
         {
             new("Connection", network.ConnectionType),
-            new("SSID", string.IsNullOrWhiteSpace(network.Ssid) ? "N/A" : network.Ssid),
-            new("IPv4", network.Ipv4Address ?? "Unknown")
+            new("IPv4", network.Ipv4Address ?? "None"),
+            new("VPN", network.IsVpn ? "Connected" : "Not connected")
         };
+        if (network.ConnectionType == "Wi-Fi")
+        {
+            rows.Insert(1, new("Wi-Fi name", network.Ssid ?? "Unknown"));
+        }
 
         return new ReadOnlyCollection<InfoRow>(rows);
     }
@@ -785,11 +900,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var rows = new List<InfoRow>
         {
             new("Connection", network.ConnectionType),
-            new("Adapter", network.AdapterName ?? "Unknown"),
-            new("SSID", string.IsNullOrWhiteSpace(network.Ssid) ? "N/A" : network.Ssid),
-            new("IPv4", network.Ipv4Address ?? "Unknown"),
-            new("VPN", network.IsVpn ? "Active" : "No")
+            new("Adapter", network.AdapterName ?? "None"),
+            new("IPv4", network.Ipv4Address ?? "None"),
+            new("VPN", network.IsVpn ? "Connected" : "Not connected")
         };
+        if (network.ConnectionType == "Wi-Fi")
+        {
+            rows.Insert(1, new("Wi-Fi name", network.Ssid ?? "Unknown"));
+        }
 
         return new ReadOnlyCollection<InfoRow>(rows);
     }
@@ -957,16 +1075,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         return new ReadOnlyCollection<InfoRow>(rows);
     }
 
-    private static string DescribeJoinType(TenantJoinType joinType) => joinType switch
-    {
-        TenantJoinType.AzureAdJoined => "Azure AD joined",
-        TenantJoinType.HybridAzureAdJoined => "Hybrid Azure AD joined",
-        TenantJoinType.DomainJoined => "Domain joined",
-        TenantJoinType.WorkplaceJoined => "Workplace joined",
-        TenantJoinType.Workgroup => "Workgroup",
-        _ => "Unknown"
-    };
-
     private static string ResolveZone(AppConfig config)
     {
         var domain = Environment.GetEnvironmentVariable("USERDNSDOMAIN");
@@ -977,14 +1085,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var match = config.Zones.FirstOrDefault(z => domain.Equals(z.Domain, StringComparison.OrdinalIgnoreCase));
         return match?.Zone ?? "Unknown";
-    }
-
-    private IReadOnlyList<FixCategoryGroup> BuildFixesByCategory()
-    {
-        return Fixes
-            .GroupBy(f => f.Category)
-            .Select(g => new FixCategoryGroup(GetCategoryDisplayName(g.Key), g.ToArray()))
-            .ToArray();
     }
 
     private static string GetCategoryDisplayName(FixCategory category) => category switch
@@ -1001,14 +1101,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _ => category.ToString()
     };
 
-    private void SelectFix(FixAction? fix)
-    {
-        SelectedFix = fix;
-    }
-
     private async Task RunSelectedFixAsync()
     {
-        if (_selectedFix == null || _isFixRunning)
+        if (_selectedFix == null || !CanRunFix)
             return;
 
         var action = _selectedFix;
@@ -1028,11 +1123,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        _isElevatedFixRunning = action.RequiresAdmin && Config.Security.AllowElevation;
+        _isElevatedFixRunning = action.RequiresAdmin && !_isProcessElevated;
         IsFixRunning = true;
         CommandManager.InvalidateRequerySuggested();
         FixOutput = $"Running: {action.Name}...\n\n";
         FixSuccess = false;
+        FixFailed = false;
 
         _fixCancellation = new CancellationTokenSource();
 
@@ -1050,11 +1146,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             else
             {
-                if (action.RequiresAdmin && !Config.Security.AllowElevation)
-                {
-                    FixOutput += "[Requires administrator] Running without elevation (security.allowElevation=false).\n";
-                }
-
                 result = await CommandRunner.RunAsync(
                     command,
                     line => RunOnUiThread(() => FixOutput += line + "\n"),
@@ -1065,6 +1156,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             RunOnUiThread(() =>
             {
                 FixSuccess = result.Success;
+                FixFailed = !result.Success;
 
                 var output = new StringBuilder();
                 output.AppendLine($"\n{new string('─', 50)}");
@@ -1077,7 +1169,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     output.AppendLine($"\nOutput:\n{result.Output}");
                 }
 
-                if (!string.IsNullOrWhiteSpace(result.Error))
+                if (!string.IsNullOrWhiteSpace(result.Error) && !_fixOutput.Contains(result.Error))
                 {
                     output.AppendLine($"\nError:\n{result.Error}");
                 }
@@ -1093,6 +1185,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 FixOutput += $"\n\nException: {ex.Message}";
                 FixSuccess = false;
+                FixFailed = true;
             });
             Logger.Error($"Fix '{action.Name}' failed", ex);
         }
@@ -1135,6 +1228,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         FixOutput = string.Empty;
         FixSuccess = false;
+        FixFailed = false;
     }
 
     // Captures background task faults to log instead of crashing on unobserved exceptions.
@@ -1153,71 +1247,43 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public async Task<bool> LoadFromCacheAsync()
     {
-        var cache = await CacheService.LoadAsync().ConfigureAwait(false);
+        // Only account data is cached. Device, tenant and network are always read live.
+        var cache = await CacheService.LoadAsync();
         if (cache == null)
         {
             return false;
         }
 
-        IsUsingCachedData = true;
-        LastUpdated = cache.LastUpdated;
-
-        // Apply cached password status
-        if (cache.PasswordStatus != null)
+        if (cache.PasswordStatus is { } password)
         {
-            DateTimeOffset? lastChanged = cache.PasswordStatus.LastChangedUtc.HasValue
-                ? new DateTimeOffset(cache.PasswordStatus.LastChangedUtc.Value)
-                : null;
-            var status = new PasswordAgeResult(
-                lastChanged,
-                cache.PasswordStatus.PolicyDays,
-                cache.PasswordStatus.DaysLeft,
-                cache.PasswordStatus.NeverExpires);
-            UpdatePasswordStatus(status);
+            // Caches written by earlier versions have no expiry date, only a day count that goes stale.
+            DateTimeOffset? lastChanged = password.LastChangedUtc is { } changed ? new DateTimeOffset(changed.ToUniversalTime()) : null;
+            var expires = password.ExpiresUtc
+                ?? (password is { NeverExpires: false, PolicyDays: > 0 } ? lastChanged?.AddDays(password.PolicyDays.Value) : null);
+            if (password.NeverExpires || password.MustChange || expires is not null)
+            {
+                UpdatePasswordStatus(new PasswordAgeResult(lastChanged, password.PolicyDays,
+                    expires is { } e ? PasswordAgeResult.DaysUntil(e, DateTimeOffset.UtcNow) : null, password.NeverExpires)
+                {
+                    ExpiresUtc = expires,
+                    MustChange = password.MustChange,
+                    IsEstimated = password.IsEstimated || password.ExpiresUtc is null && expires is not null
+                });
+                IsUsingCachedData = true;
+                LastUpdated = cache.LastUpdated;
+            }
         }
 
-        // Apply cached identity
-        if (cache.Identity != null)
+        if (cache.Identity is { Upn: not (null or "Unknown") } cached)
         {
-            var identity = new UserIdentity(
-                cache.Identity.DisplayName ?? "Unknown",
-                cache.Identity.Upn,
-                cache.Identity.Email,
+            UpdateIdentity(new UserIdentity(
+                cached.DisplayName ?? "Unknown",
+                cached.Upn,
+                cached.Email is "Unknown" ? null : cached.Email,
                 Array.Empty<string>(),
                 null, null, null, null,
                 Array.Empty<string>(),
-                IsGraphBacked: false);
-            UpdateIdentity(identity);
-        }
-
-        // Apply cached tenant
-        if (cache.Tenant != null)
-        {
-            var joinType = cache.Tenant.JoinType switch
-            {
-                "AzureAdJoined" => TenantJoinType.AzureAdJoined,
-                "HybridAzureAdJoined" => TenantJoinType.HybridAzureAdJoined,
-                "DomainJoined" => TenantJoinType.DomainJoined,
-                "WorkplaceJoined" => TenantJoinType.WorkplaceJoined,
-                "Workgroup" => TenantJoinType.Workgroup,
-                _ => TenantJoinType.Unknown
-            };
-            var tenant = new TenantContext(
-                cache.Tenant.TenantId,
-                cache.Tenant.TenantName,
-                cache.Tenant.DomainName,
-                joinType,
-                cache.Tenant.AzureAdJoined,
-                joinType == TenantJoinType.WorkplaceJoined,
-                joinType == TenantJoinType.DomainJoined || joinType == TenantJoinType.HybridAzureAdJoined);
-            UpdateTenant(tenant);
-        }
-
-        // Apply cached network
-        if (cache.Network != null)
-        {
-            // Network is refreshed live, but we can show cached as fallback
-            Logger.Info("Cache loaded with network data from last session");
+                IsGraphBacked: false), fromCache: true);
         }
 
         Logger.Info($"Cache applied (from {cache.LastUpdated:g})");
@@ -1229,67 +1295,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public async Task SaveToCacheAsync()
     {
-        var cache = new CachedData
+        var password = PasswordStatus.Result;
+        await CacheService.SaveAsync(new CachedData
         {
-            LastUpdated = DateTime.UtcNow
-        };
-
-        // Cache password status
-        if (PasswordStatus.IsValid || PasswordStatus.NeverExpires)
-        {
-            cache.PasswordStatus = new CachedPasswordStatus
+            LastUpdated = DateTime.UtcNow,
+            PasswordStatus = !password.HasData ? null : new CachedPasswordStatus
             {
                 DaysLeft = PasswordStatus.DaysLeft,
-                PolicyDays = PasswordStatus.PolicyDays,
-                LastChangedUtc = PasswordStatus.LastChangedUtc?.UtcDateTime,
-                NeverExpires = PasswordStatus.NeverExpires
-            };
-        }
-
-        // Cache identity from current rows
-        if (IdentityRows.Count > 0)
-        {
-            cache.Identity = new CachedIdentity
+                PolicyDays = password.PolicyDays,
+                LastChangedUtc = password.LastChangedUtc?.UtcDateTime,
+                NeverExpires = password.NeverExpires,
+                ExpiresUtc = password.ExpiresUtc,
+                MustChange = password.MustChange,
+                IsEstimated = password.IsEstimated
+            },
+            Identity = !IdentityFromGraph && !_identityFromCache ? null : new CachedIdentity
             {
-                DisplayName = IdentityRows.FirstOrDefault(r => r.Label == "Display name")?.Value,
-                Upn = IdentityRows.FirstOrDefault(r => r.Label == "UPN")?.Value,
-                Email = IdentityRows.FirstOrDefault(r => r.Label == "Email")?.Value
-            };
-        }
-
-        // Cache tenant
-        if (_currentTenant != null)
-        {
-            cache.Tenant = new CachedTenant
-            {
-                TenantId = _currentTenant.TenantId,
-                TenantName = _currentTenant.TenantName,
-                DomainName = _currentTenant.DomainName,
-                JoinType = _currentTenant.JoinType.ToString(),
-                AzureAdJoined = _currentTenant.AzureAdJoined
-            };
-        }
-
-        // Cache network
-        cache.Network = new CachedNetwork
-        {
-            ComputerName = Environment.MachineName,
-            IpAddress = NetworkStatus.Ipv4Address,
-            AdapterName = NetworkStatus.AdapterName
-        };
-
-        await CacheService.SaveAsync(cache).ConfigureAwait(false);
-        LastUpdated = cache.LastUpdated;
-        IsUsingCachedData = false;
-    }
-
-    /// <summary>
-    /// Marks data as live (not cached) and updates the timestamp.
-    /// </summary>
-    public void MarkAsLiveData()
-    {
-        IsUsingCachedData = false;
-        LastUpdated = DateTime.UtcNow;
+                DisplayName = _identity?.DisplayName,
+                Upn = _identity?.UserPrincipalName,
+                Email = _identity?.PrimaryEmail
+            }
+        });
     }
 
     /// <summary>
@@ -1328,8 +1354,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _fixCancellation?.Dispose();
         _fixCancellation = null;
 
-        OtpViewModel.RequestDeleteAccount -= OnOtpDeleteRequested;
-        OtpViewModel.Dispose();
+        if (OtpViewModel is not null)
+        {
+            OtpViewModel.RequestDeleteAccount -= OnOtpDeleteRequested;
+            OtpViewModel.Dispose();
+        }
     }
 
     /// <inheritdoc />
@@ -1348,7 +1377,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (result == MessageBoxResult.Yes)
         {
-            OtpViewModel.DeleteAccount(account);
+            OtpViewModel?.DeleteAccount(account);
         }
     }
 }
