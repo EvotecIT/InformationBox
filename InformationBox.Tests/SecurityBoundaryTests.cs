@@ -254,6 +254,8 @@ public class SecurityBoundaryTests
     [InlineData("http://intranet.example.com", true)]
     [InlineData("ms-settings:network-status", true)]
     [InlineData("ms-settings:network-vpn", true)]
+    [InlineData("ms-settings:storagesense", true)]
+    [InlineData("ms-settings:workplace", true)]
     [InlineData("C:\\Windows\\System32\\calc.exe", false)]
     [InlineData("file:///C:/Windows/System32/calc.exe", false)]
     [InlineData("\\\\server\\share\\program.exe", false)]

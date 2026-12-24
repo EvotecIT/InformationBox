@@ -37,7 +37,7 @@ public sealed class TrayIconService : IDisposable
         };
 
         _notifyIcon.DoubleClick += OnTrayIconDoubleClick;
-        _notifyIcon.BalloonTipClicked += OnTrayIconDoubleClick;
+        _notifyIcon.BalloonTipClicked += OnNotificationClicked;
         _notifyIcon.ContextMenuStrip = CreateContextMenu();
 
         // Handle window state changes
@@ -132,6 +132,17 @@ public sealed class TrayIconService : IDisposable
         return menu;
     }
 
+    // Notifications are about the password and problems, which are both on the Status tab.
+    private void OnNotificationClicked(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        Application.Current.Dispatcher.Invoke(() =>
+        {
+            if (_mainWindow.DataContext is UI.ViewModels.MainViewModel vm) vm.IsStatusSelected = true;
+        });
+        ShowWindow();
+    }
+
     private void OnTrayIconDoubleClick(object? sender, EventArgs e)
     {
         ShowWindow();
@@ -202,7 +213,7 @@ public sealed class TrayIconService : IDisposable
 
         _mainWindow.StateChanged -= OnWindowStateChanged;
         _notifyIcon.DoubleClick -= OnTrayIconDoubleClick;
-        _notifyIcon.BalloonTipClicked -= OnTrayIconDoubleClick;
+        _notifyIcon.BalloonTipClicked -= OnNotificationClicked;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
     }

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Threading.Tasks;
 using System.Windows;
@@ -32,6 +33,7 @@ public partial class App : Application {
     private SingleInstance? _instance;
     private DispatcherTimer? _hourlyRefresh;
     private DispatcherTimer? _networkRefresh;
+    private DispatcherTimer? _problemRecheck;
 
     /// <summary>
     /// Handles application startup by loading configuration, tenant state, and initializing the window.
@@ -140,6 +142,10 @@ public partial class App : Application {
             viewModel.StatusLookup = interactive => LookUpStatusAsync(tenant, merged, interactive ? windowHandle : IntPtr.Zero);
             viewModel.PasswordStatusRefreshed += (_, _) => RemindAboutPassword(viewModel, trayIcon, userSettings);
 
+            if (merged.FeatureFlags.NotifyProblems) {
+                AnnounceProblems(viewModel, window, trayIcon, userSettings);
+            }
+
             // Only a window the user can see may be followed by a sign-in prompt.
             _ = viewModel.RefreshAsync(interactive: !startHidden);
             StartBackgroundRefresh(viewModel);
@@ -200,6 +206,40 @@ public partial class App : Application {
         trayIcon.ShowNotification(viewModel.ProductName, viewModel.PasswordStatus.AttentionText, System.Windows.Forms.ToolTipIcon.Warning);
         settings.LastPasswordReminder = PasswordReminder.DayKey(now);
         settings.Save();
+    }
+
+    private void AnnounceProblems(MainViewModel viewModel, Window window, TrayIconService trayIcon, UserSettings settings) {
+        var notifier = new ProblemNotifier(settings);
+        _problemRecheck = new DispatcherTimer { Interval = ProblemNotifier.Delay + TimeSpan.FromSeconds(5) };
+        _problemRecheck.Tick += (_, _) => {
+            _problemRecheck.Stop();
+            viewModel.RefreshHealth(force: true);
+        };
+
+        void Check() {
+            var isSeen = window.IsActive && viewModel.IsStatusSelected;
+            var message = notifier.Check(viewModel.Issues.Select(i => i.Issue).ToList(), isSeen, DateTimeOffset.UtcNow);
+            if (message is not null) {
+                trayIcon.ShowNotification(viewModel.ProductName, message, System.Windows.Forms.ToolTipIcon.Warning);
+            }
+
+            if (!notifier.IsWaiting) {
+                _problemRecheck.Stop();
+            } else if (!_problemRecheck.IsEnabled) {
+                _problemRecheck.Start();
+            }
+        }
+
+        viewModel.IssuesChecked += (_, _) => Check();
+        window.Activated += (_, _) => CheckKnown();
+        viewModel.PropertyChanged += (_, e) => {
+            if (e.PropertyName == nameof(MainViewModel.IsStatusSelected)) CheckKnown();
+        };
+        CheckKnown(); // The first check can finish while the app is still starting.
+
+        void CheckKnown() {
+            if (viewModel.HasIssues) Check();
+        }
     }
 
     /// <summary>
@@ -388,6 +428,7 @@ public partial class App : Application {
         NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
         _hourlyRefresh?.Stop();
         _networkRefresh?.Stop();
+        _problemRecheck?.Stop();
         SecretClipboard.Clear();
         TrayIcon?.Dispose();
         ViewModel?.Dispose();

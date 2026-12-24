@@ -32,6 +32,12 @@ public sealed record FeatureFlags
     public bool ShowHealth { get; init; } = true;
 
     /// <summary>
+    /// Gets a value indicating whether problems found while the window is closed are announced from the notification area.
+    /// </summary>
+    [JsonPropertyName("notifyProblems")]
+    public bool NotifyProblems { get; init; } = true;
+
+    /// <summary>
     /// Gets a value indicating whether the one-time password tab is shown. When off, no vault is created.
     /// </summary>
     [JsonPropertyName("showOtp")]

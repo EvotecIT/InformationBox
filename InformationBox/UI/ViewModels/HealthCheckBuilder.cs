@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +26,11 @@ public static class HealthCheckBuilder
     public const string WindowsUpdateLabel = "Windows Update";
     /// <summary>Row label for a pending restart.</summary>
     public const string RestartPendingLabel = "Restart pending";
+
+    private const string Unreachable = "Unreachable";
+
+    /// <summary>Row label for the OneDrive client.</summary>
+    public const string OneDriveLabel = "OneDrive";
 
     public const string IntuneEnrolledLabel = "Intune enrolled";
     public const string IntuneLastSyncLabel = "Intune last sync";
@@ -101,18 +108,28 @@ public static class HealthCheckBuilder
         // Explicit null checks keep this resilient even if upstream inputs change.
         var connectionType = string.IsNullOrWhiteSpace(network.ConnectionType) ? "Unknown" : network.ConnectionType;
 
+        var restart = BuildRestartRow();
+        var pings = await BuildPingRowsAsync(options, pingAsync, cancellationToken).ConfigureAwait(false);
+
+        // Many company networks block ping, so a failed ping alone is not a problem.
+        var internetMissing = pings.All(r => r.Value == Unreachable) && IsConnectedToInternet() == false;
+
         var rows = new List<InfoRow>
         {
-            new(ConnectionLabel, connectionType),
+            new(ConnectionLabel, connectionType, FindConnectionIssue(network, internetMissing)),
             new(VpnLabel, network.IsVpn ? "Connected" : "Not connected"),
-            new(UptimeLabel, FormatUptime(TimeSpan.FromMilliseconds(Environment.TickCount64)))
+            BuildUptimeRow(TimeSpan.FromMilliseconds(Environment.TickCount64), restart.Issue is not null)
         };
 
-        rows.AddRange(await BuildPingRowsAsync(options, pingAsync, cancellationToken).ConfigureAwait(false));
+        rows.AddRange(pings);
         rows.Add(BuildDiskRow(systemDirectory, driveInfoFactory));
         rows.Add(BuildWindowsUpdateRow(readWindowsUpdateLastSuccessTime));
-        rows.Add(BuildRestartRow());
+        rows.Add(restart);
         rows.AddRange(BuildIntuneRows());
+        if (IsOneDriveStopped())
+        {
+            rows.Add(BuildOneDriveRow());
+        }
 
         return WithJoinState(rows.AsReadOnly(), tenant);
     }
@@ -156,7 +173,7 @@ public static class HealthCheckBuilder
                 ms = null;
             }
 
-            rows.Add(new InfoRow(name, ms.HasValue ? $"OK ({ms.Value} ms)" : "Unreachable"));
+            rows.Add(new InfoRow(name, ms.HasValue ? $"OK ({ms.Value} ms)" : Unreachable));
         }
 
         return rows;
@@ -176,15 +193,119 @@ public static class HealthCheckBuilder
             driveInfoFactory ??= drive => new DriveInfo(drive);
             var systemDrive = string.IsNullOrWhiteSpace(systemDirectory) ? "C:" : systemDirectory[..2];
             var di = driveInfoFactory(systemDrive);
-            var pct = di.TotalSize > 0 ? (di.TotalFreeSpace * 100.0 / di.TotalSize) : 0;
-            var state = pct < 10 ? "Low space" : "OK";
-            return new InfoRow(DiskSpaceLabel, $"{state} ({pct:0}% free)");
+            return BuildDiskRow(di.TotalFreeSpace, di.TotalSize);
         }
         catch
         {
             return new InfoRow(DiskSpaceLabel, "Unknown");
         }
     }
+
+    internal static InfoRow BuildDiskRow(long freeBytes, long totalBytes)
+    {
+        const double gigabyte = 1024d * 1024 * 1024;
+        var free = freeBytes / gigabyte;
+        var percent = totalBytes > 0 ? freeBytes * 100.0 / totalBytes : 0;
+
+        // A percentage alone would call a large, half-empty disk full.
+        var isLow = free < 5 || (percent < 10 && free < 25);
+        return new InfoRow(
+            DiskSpaceLabel,
+            $"{(isLow ? "Low space" : "OK")} ({free:0} GB, {percent:0}% free)",
+            isLow
+                ? new HealthIssue(
+                    "disk-space",
+                    $"This computer is almost full: {free:0} GB left.",
+                    "Remove files or apps you no longer need. Updates and apps can fail when the disk is full.",
+                    "clear-temp-files", "Open storage settings", "ms-settings:storagesense")
+                : null);
+    }
+
+    internal static HealthIssue? FindConnectionIssue(NetworkStatus network, bool internetMissing)
+    {
+        if (network.ConnectionType == "Offline")
+        {
+            return new HealthIssue(
+                "offline",
+                "You're not connected to a network.",
+                "Check the network cable, or turn on Wi-Fi and choose a network.",
+                SettingsText: "Open network settings", SettingsUrl: "ms-settings:network-status",
+                Notify: false); // Often intended, and Windows shows it itself.
+        }
+
+        if (network.Ipv4Address?.StartsWith("169.254.", StringComparison.Ordinal) == true)
+        {
+            return new HealthIssue(
+                "no-address",
+                "The network didn't give this computer an address.",
+                "Request a new address. If that doesn't help, reconnect the cable or Wi-Fi.",
+                "release-renew-ip", "Open network settings", "ms-settings:network-status");
+        }
+
+        return internetMissing
+            ? new HealthIssue(
+                "no-internet",
+                "You're connected to a network, but there is no internet access.",
+                "If this is a public or guest network, sign in to it first. Otherwise reconnect and test again.",
+                "test-connectivity", "Open network settings", "ms-settings:network-status")
+            : null;
+    }
+
+    internal static InfoRow BuildUptimeRow(TimeSpan uptime, bool restartPending) =>
+        new(UptimeLabel, FormatUptime(uptime),
+            // One request to restart is enough.
+            uptime.TotalDays >= 14 && !restartPending
+                ? new HealthIssue(
+                    "restart",
+                    $"This computer hasn't been restarted for {(int)uptime.TotalDays} days.",
+                    "Save your work and choose Restart. Shut down doesn't fully restart Windows.")
+                : null);
+
+    // Returns null when Windows can't tell.
+    private static bool? IsConnectedToInternet()
+    {
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")); // Network List Manager
+            return type is not null && Activator.CreateInstance(type) is { } manager
+                ? (bool)((dynamic)manager).IsConnectedToInternet
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // Only a work account that is set up counts. Not using OneDrive is not a problem.
+    private static bool IsOneDriveStopped()
+    {
+        try
+        {
+            using var account = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\OneDrive\Accounts\Business1");
+            if (string.IsNullOrWhiteSpace(account?.GetValue("UserEmail") as string))
+            {
+                return false;
+            }
+
+            using var current = Process.GetCurrentProcess();
+            var processes = Process.GetProcessesByName("OneDrive");
+            var running = processes.Any(p => p.SessionId == current.SessionId);
+            Array.ForEach(processes, p => p.Dispose());
+            return !running;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static InfoRow BuildOneDriveRow() =>
+        new(OneDriveLabel, "Not running", new HealthIssue(
+            "onedrive-stopped",
+            "OneDrive isn't running.",
+            "Your latest changes aren't being saved to the cloud. Start it again.",
+            "restart-onedrive"));
 
     private static InfoRow BuildWindowsUpdateRow(Func<string?>? readWindowsUpdateLastSuccessTime)
     {
@@ -225,13 +346,30 @@ public static class HealthCheckBuilder
             using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
             using var update = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
             using var servicing = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending");
-            return new InfoRow(RestartPendingLabel, update is null && servicing is null ? "No" : "Yes, restart to finish updates");
+            return BuildRestartRow(update is not null || servicing is not null);
         }
         catch
         {
             return new InfoRow(RestartPendingLabel, "Unknown");
         }
     }
+
+    internal static InfoRow BuildRestartRow(bool pending) => pending
+        ? new InfoRow(RestartPendingLabel, "Yes, restart to finish updates", new HealthIssue(
+            "restart",
+            "Windows needs a restart to finish installing updates.",
+            "Save your work and choose Update and restart, or Restart, from the Start menu."))
+        : new InfoRow(RestartPendingLabel, "No");
+
+    internal static InfoRow BuildIntuneSyncRow(DateTimeOffset? lastSync, DateTimeOffset now) =>
+        new(IntuneLastSyncLabel, lastSync?.ToLocalTime().ToString("g") ?? "Unknown",
+            lastSync < now.AddDays(-14)
+                ? new HealthIssue(
+                    "intune-sync",
+                    $"This computer last checked in with your company {(int)(now - lastSync.Value).TotalDays} days ago.",
+                    "Connect to the internet, open the settings page, select your work account, then Info and Sync.",
+                    SettingsText: "Open work account settings", SettingsUrl: "ms-settings:workplace")
+                : null);
 
     private static IEnumerable<InfoRow> BuildIntuneRows()
     {
@@ -261,8 +399,7 @@ public static class HealthCheckBuilder
             return new[]
             {
                 new InfoRow(IntuneEnrolledLabel, "Yes"),
-                new InfoRow(IntuneLastSyncLabel,
-                    ParseSyncTime(connection?.GetValue("ServerLastSuccessTime") as string)?.ToLocalTime().ToString("g") ?? "Unknown")
+                BuildIntuneSyncRow(ParseSyncTime(connection?.GetValue("ServerLastSuccessTime") as string), DateTimeOffset.UtcNow)
             };
         }
         catch

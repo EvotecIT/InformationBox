@@ -33,6 +33,26 @@ public static class UrlLauncher
         }
     }
 
+    /// <summary>Opens a new message in the default mail app. Returns whether an app was started.</summary>
+    internal static bool OpenMail(string address, string subject, string body)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(BuildMailLink(address, subject, body)) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Opening the mail app failed", ex);
+            return false;
+        }
+    }
+
+    internal static string BuildMailLink(string address, string subject, string body) =>
+        // A configured address must not be able to add recipients or other mail fields.
+        $"mailto:{Uri.EscapeDataString(address.Trim()).Replace("%40", "@", StringComparison.Ordinal)}" +
+        $"?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body.ReplaceLineEndings("\r\n"))}";
+
     internal static bool IsAllowedDestination(string? url) => TryGetAllowedDestination(url, out _);
 
     private static bool TryGetAllowedDestination(string? url, out string destination)
@@ -43,7 +63,8 @@ public static class UrlLauncher
             return false;
         }
 
-        if (url is "ms-settings:network-status" or "ms-settings:network-vpn")
+        if (url is "ms-settings:network-status" or "ms-settings:network-vpn"
+            or "ms-settings:storagesense" or "ms-settings:workplace")
         {
             destination = url;
             return true;

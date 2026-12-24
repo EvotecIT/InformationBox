@@ -25,7 +25,7 @@ namespace InformationBox.UI.ViewModels;
 /// <summary>
 /// Primary view model backing the main window.
 /// </summary>
-public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
+public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 {
     private string _selectedTheme = "Light";
     private readonly UserSettings _userSettings;
@@ -121,6 +121,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         CancelFixCommand = new RelayCommand(CancelFix, () => IsFixRunning && !_isElevatedFixRunning);
         ToggleFixCommand = new RelayCommand(ToggleFix, () => (CanRunFix || IsFixRunning) && !_isElevatedFixRunning);
         ClearOutputCommand = new RelayCommand(ClearOutput);
+
+        FixIssueCommand = new RelayCommand<HealthIssueRow>(FixIssue);
+        GetHelpCommand = new RelayCommand(OpenHelp);
+        EmailHelpCommand = new RelayCommand(EmailHelp);
+        CopyHelpCommand = new RelayCommand(CopyHelp);
 
         // Build grouped fixes for the troubleshoot tab
         FixesView = CreateFixesView();
@@ -417,11 +422,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool HasContacts => Config.FeatureFlags.ShowContacts && Contacts.Count > 0;
 
     /// <summary>
-    /// Gets a value indicating whether the support tab should be rendered.
-    /// </summary>
-    public bool ShowSupportTab => HasLinks || HasLocalSites || HasContacts;
-
-    /// <summary>
     /// Gets a value indicating whether the troubleshoot tab should be rendered.
     /// </summary>
     public bool ShowTroubleshootTab => Fixes.Count > 0;
@@ -687,6 +687,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(PasswordStatus));
         OnPropertyChanged(nameof(PasswordCaption));
         OnPropertyChanged(nameof(ShowPasswordUnavailable));
+        OnPropertyChanged(nameof(ShowNoIssues));
+        OnPropertyChanged(nameof(HelpReport));
     }
 
     /// <summary>
@@ -732,6 +734,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IdentitySourceCaption));
         OnPropertyChanged(nameof(IdentityRows));
         OnPropertyChanged(nameof(PrimaryUpn));
+        OnPropertyChanged(nameof(HelpReport));
         OnPropertyChanged(nameof(ShowIdentityUnavailable));
     }
 
@@ -847,14 +850,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private static void CopyToClipboard(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return;
+        if (!string.IsNullOrWhiteSpace(text)) TryCopy(text);
+    }
+
+    private static bool TryCopy(string text)
+    {
         try
         {
             Clipboard.SetText(text);
+            return true;
         }
         catch (Exception ex)
         {
             Logger.Error("Clipboard copy failed", ex);
+            return false;
         }
     }
 
@@ -1007,6 +1016,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _healthRefreshTask = Task.Run(async () =>
         {
             IReadOnlyList<InfoRow>? rows;
+            var completed = true;
             try
             {
                 rows = await HealthCheckBuilder.BuildAsync(
@@ -1027,6 +1037,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             catch (Exception ex)
             {
                 Logger.Error("Health checks failed", ex);
+                completed = false;
                 rows = HealthCheckBuilder.BuildPlaceholder(tenantSnapshot, healthOptions)
                     .Select(r => r with { Value = "Unknown" })
                     .ToList()
@@ -1047,6 +1058,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
                 HealthRows = HealthCheckBuilder.WithJoinState(rows, _currentTenant);
                 OnPropertyChanged(nameof(HealthRows));
+                ApplyIssues(rows, completed);
             });
         });
     }
@@ -1159,6 +1171,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         FixFailed = false;
 
         _fixCancellation = new CancellationTokenSource();
+        var cancellation = _fixCancellation.Token;
 
         try
         {
@@ -1181,8 +1194,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     action.Id is "sfc-scan" or "dism-repair" ? TimeSpan.FromMinutes(60) : null).ConfigureAwait(false);
             }
 
+            var outcome = DescribeOutcome(result, cancellation.IsCancellationRequested);
             RunOnUiThread(() =>
             {
+                RecordFix(action.Name, outcome);
                 FixSuccess = result.Success;
                 FixFailed = !result.Success;
 
@@ -1192,17 +1207,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 output.AppendLine($"Exit code: {result.ExitCode}");
                 output.AppendLine($"Duration: {result.Duration.TotalSeconds:F1}s");
 
-                if (!string.IsNullOrWhiteSpace(result.Output) && !_fixOutput.Contains(result.Output))
+                if (!string.IsNullOrWhiteSpace(result.Output) && !WasStreamed(result.Output))
                 {
                     output.AppendLine($"\nOutput:\n{result.Output}");
                 }
 
-                if (!string.IsNullOrWhiteSpace(result.Error) && !_fixOutput.Contains(result.Error))
+                if (!string.IsNullOrWhiteSpace(result.Error) && !WasStreamed(result.Error))
                 {
                     output.AppendLine($"\nError:\n{result.Error}");
                 }
 
                 FixOutput += output.ToString();
+                ScheduleHealthRefresh(force: true); // Shows whether the problem is gone.
             });
 
             Logger.Info($"Fix '{action.Name}' completed: success={result.Success}, exitCode={result.ExitCode}");
@@ -1211,6 +1227,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             RunOnUiThread(() =>
             {
+                RecordFix(action.Name, "failed");
                 FixOutput += $"\n\nException: {ex.Message}";
                 FixSuccess = false;
                 FixFailed = true;
@@ -1229,6 +1246,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _fixCancellation = null;
         }
     }
+
+    // Streamed lines end differently from the collected output.
+    private bool WasStreamed(string text) =>
+        _fixOutput.ReplaceLineEndings("\n").Contains(text.ReplaceLineEndings("\n").Trim(), StringComparison.Ordinal);
 
     private void CancelFix()
     {
