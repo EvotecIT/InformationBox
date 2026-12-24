@@ -14,6 +14,37 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+        <!-- Visible on every theme, unlike the default dotted rectangle -->
+        <Style x:Key="FocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-2" RadiusX="8" RadiusY="8" StrokeThickness="2"
+                                   Stroke="{DynamicResource AccentBrush}" SnapsToDevicePixels="True" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Values that can be selected and copied -->
+        <Style x:Key="SelectableText" TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="-2 0 0 0"
+                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Modern Card Style with Shadow -->
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="CornerRadius" Value="6" />
@@ -55,13 +86,10 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Label}" FontWeight="Medium" Foreground="{DynamicResource TextLabelBrush}" FontSize="11.5" />
-                <TextBlock Grid.Column="1"
-                           Text="{Binding Value}"
-                           TextWrapping="Wrap"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource TextSecondaryBrush}"
-                           FontSize="12"
-                           MaxWidth="320" />
+                <TextBox Grid.Column="1"
+                         Text="{Binding Value, Mode=OneWay}"
+                         AutomationProperties.Name="{Binding Label}"
+                         Style="{StaticResource SelectableText}" />
             </Grid>
         </DataTemplate>
 
@@ -78,6 +106,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0 0 2 0" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -106,6 +135,7 @@
                                 <Setter TargetName="ContentSite" Property="TextBlock.Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                                 <Setter TargetName="ContentSite" Property="TextBlock.FontWeight" Value="SemiBold" />
                                 <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
+                                <Setter TargetName="Underline" Property="Background" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
@@ -123,6 +153,7 @@
 
         <!-- Primary Action Button Style - subtle like chips -->
         <Style x:Key="LinkButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Margin" Value="0 6 10 0" />
             <Setter Property="Padding" Value="16 10" />
             <Setter Property="MinWidth" Value="150" />
@@ -154,6 +185,9 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource ChipPressedBackgroundBrush}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -162,6 +196,7 @@
 
         <!-- Chip/Secondary Button Style -->
         <Style x:Key="ChipButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Margin" Value="4 0 0 0" />
             <Setter Property="Padding" Value="10 4" />
             <Setter Property="FontSize" Value="11" />
@@ -192,6 +227,9 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource ChipPressedBackgroundBrush}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -200,6 +238,7 @@
 
         <!-- Close Button Style -->
         <Style x:Key="CloseButtonStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Padding" Value="16 8" />
             <Setter Property="MinWidth" Value="100" />
             <Setter Property="Height" Value="36" />
@@ -229,6 +268,9 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -237,6 +279,7 @@
 
         <!-- Themed ComboBox Style -->
         <Style x:Key="ThemedComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource ComboBoxForegroundBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}" />
@@ -426,15 +469,10 @@
                                    VerticalAlignment="Center" />
                     </Border>
                 </StackPanel>
-                <TextBlock Text="{Binding ConfigSource, StringFormat=Config: {0}}"
+                <TextBlock Text="{Binding HeaderSubtitle}"
                            Foreground="{DynamicResource TextMutedBrush}"
-                           FontSize="11"
+                           FontSize="12"
                            Margin="0 2 0 0" />
-                <TextBlock Text="{Binding CurrentZone, StringFormat=Zone: {0}}"
-                           Foreground="{DynamicResource TextMutedBrush}"
-                           FontSize="11"
-                           Margin="0 1 0 0"
-                           Visibility="{Binding HasZone, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
 
             <Button Grid.Column="1"
@@ -455,7 +493,28 @@
                     <StackPanel>
                         <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0 0 0 12"
                                 Visibility="{Binding ShowPasswordUnavailable, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="Password status unavailable (offline or provider failed)." Foreground="{DynamicResource WarningForegroundBrush}" FontSize="12" />
+                            <TextBlock Text="Your password status couldn't be checked. Connect to the company network or VPN, then select Refresh."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" FontSize="12" />
+                        </Border>
+
+                        <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0 0 0 12"
+                                AutomationProperties.LiveSetting="Polite"
+                                Visibility="{Binding PasswordStatus.NeedsAttention, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource ChipButtonStyle}" Margin="12 0 0 0"
+                                        VerticalAlignment="Center"
+                                        Content="Change password"
+                                        Visibility="{Binding HasPasswordChangeUrl, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding LinkCommand}"
+                                        CommandParameter="{Binding Config.PasswordPolicy.ChangeUrl}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding PasswordStatus.AttentionText}" TextWrapping="Wrap"
+                                               FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                    <TextBlock Text="To change it, press Ctrl+Alt+Delete and select Change a password."
+                                               TextWrapping="Wrap" Margin="0 2 0 0"
+                                               FontSize="12" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
 
                         <Border CornerRadius="8"
@@ -466,25 +525,26 @@
                                 MinHeight="80">
                             <UniformGrid Columns="3" Margin="0" VerticalAlignment="Center">
                                 <StackPanel Margin="0 0 6 0">
-                                    <TextBlock Text="Password" FontSize="10.5" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
+                                    <TextBlock Text="Password" FontSize="11" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
                                     <TextBlock Text="{Binding PasswordStatus.DaysLeftText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource StatusCardValueBrush}" Margin="0 1 0 0" />
-                                    <TextBlock Text="{Binding PasswordStatus.StatusText}" FontSize="10" Foreground="{DynamicResource StatusCardCaptionBrush}" />
+                                    <TextBlock Text="{Binding PasswordCaption}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource StatusCardCaptionBrush}" />
                                 </StackPanel>
                                 <Border BorderBrush="{DynamicResource StatusCardDividerBrush}" BorderThickness="1 0 0 0" Padding="8 0 6 0">
                                     <StackPanel>
-                                        <TextBlock Text="Network" FontSize="10.5" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
+                                        <TextBlock Text="Network" FontSize="11" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
                                         <TextBlock Text="{Binding NetworkStatus.ConnectionType}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource StatusCardValueBrush}" Margin="0 1 0 0" />
-                                        <TextBlock Text="{Binding NetworkStatus.AdapterName}" FontSize="10" Foreground="{DynamicResource StatusCardCaptionBrush}" />
+                                        <TextBlock Text="{Binding NetworkStatus.AdapterName}" ToolTip="{Binding NetworkStatus.AdapterName}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{DynamicResource StatusCardCaptionBrush}" />
                                     </StackPanel>
                                 </Border>
                                 <Border BorderBrush="{DynamicResource StatusCardDividerBrush}" BorderThickness="1 0 0 0" Padding="8 0 0 0">
                                     <StackPanel>
-                                        <TextBlock Text="IPv4" FontSize="10.5" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
-                                        <TextBlock Text="{Binding NetworkStatus.Ipv4Address}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource StatusCardValueBrush}" Margin="0 1 0 0" />
+                                        <TextBlock Text="IPv4" FontSize="11" Foreground="{DynamicResource StatusCardLabelBrush}" FontWeight="Medium" />
+                                        <TextBlock Text="{Binding PrimaryIpv4}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource StatusCardValueBrush}" Margin="0 1 0 0" />
                                         <StackPanel Orientation="Horizontal" Margin="0 1 0 0">
                                             <Button Style="{StaticResource ChipButtonStyle}"
                                                     Margin="0"
                                                     Content="Copy IP"
+                                                    IsEnabled="{Binding HasIpv4}"
                                                     Command="{Binding CopyTextCommand}"
                                                     CommandParameter="{Binding PrimaryIpv4}" />
                                         </StackPanel>
@@ -518,12 +578,13 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Health">
+            <TabItem Header="Health"
+                     Visibility="{Binding ShowHealthTab, Converter={StaticResource BoolToVisibility}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
                         <Border Style="{StaticResource CardBorder}">
                             <StackPanel>
-                                <TextBlock Text="Health Checks" Style="{StaticResource SectionHeaderText}" />
+                                <TextBlock Text="Health checks" Style="{StaticResource SectionHeaderText}" />
                                 <ItemsControl ItemsSource="{Binding HealthRows}" ItemTemplate="{StaticResource InfoRowTemplate}" />
                             </StackPanel>
                         </Border>
@@ -536,7 +597,7 @@
                     <StackPanel>
                         <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0 0 0 12"
                                 Visibility="{Binding ShowIdentityUnavailable, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="Account data unavailable (offline or provider failed)." Foreground="{DynamicResource WarningForegroundBrush}" FontSize="12" />
+                            <TextBlock Text="Your account details couldn't be read." Foreground="{DynamicResource WarningForegroundBrush}" FontSize="12" />
                         </Border>
                         <Border Style="{StaticResource CardBorder}" Margin="0">
                             <StackPanel>
@@ -544,6 +605,7 @@
                                 <TextBlock Text="{Binding IdentitySourceCaption}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="0 0 0 6" />
                                 <StackPanel Orientation="Horizontal" Margin="0 0 0 6">
                                     <Button Style="{StaticResource ChipButtonStyle}"
+                                            Margin="0"
                                             Content="Copy UPN"
                                             Command="{Binding CopyTextCommand}"
                                             CommandParameter="{Binding PrimaryUpn}" />
@@ -566,7 +628,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="OTP">
+            <TabItem Header="OTP" AutomationProperties.Name="One-time passwords"
+                     Visibility="{Binding ShowOtpTab, Converter={StaticResource BoolToVisibility}}">
                 <views:OtpPanelView DataContext="{Binding OtpViewModel}" />
             </TabItem>
 
@@ -584,10 +647,12 @@
                                     CommandParameter="ms-settings:network-vpn" />
                         </StackPanel>
                         <Border Style="{StaticResource CardBorder}" Margin="0 0 0 10">
+                            <StackPanel>
+                            <TextBlock Text="Connection" Style="{StaticResource SectionHeaderText}" />
                             <ItemsControl ItemsSource="{Binding NetworkRows}" ItemTemplate="{StaticResource InfoRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="2" />
+                                        <WrapPanel ItemWidth="310" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
@@ -596,12 +661,15 @@
                                     </Style>
                                 </ItemsControl.ItemContainerStyle>
                             </ItemsControl>
+                            </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                            <TextBlock Text="This device" Style="{StaticResource SectionHeaderText}" />
                             <ItemsControl ItemsSource="{Binding OverviewRows}" ItemTemplate="{StaticResource InfoRowTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <UniformGrid Columns="2" />
+                                        <WrapPanel ItemWidth="310" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
@@ -610,6 +678,7 @@
                                     </Style>
                                 </ItemsControl.ItemContainerStyle>
                             </ItemsControl>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
@@ -620,7 +689,18 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition>
+                                <ColumnDefinition.Style>
+                                    <Style TargetType="ColumnDefinition">
+                                        <Setter Property="Width" Value="2*" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasLinks}" Value="False">
+                                                <Setter Property="Width" Value="0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ColumnDefinition.Style>
+                            </ColumnDefinition>
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
@@ -648,7 +728,7 @@
                         <StackPanel Grid.Column="1" Margin="12 0 0 0">
                             <TextBlock Text="Local sites" Style="{StaticResource SectionHeaderText}"
                                        Visibility="{Binding HasLocalSites, Converter={StaticResource BoolToVisibility}}" />
-                            <ItemsControl ItemsSource="{Binding LocalSites}"
+                            <ItemsControl ItemsSource="{Binding LocalSites}" Margin="0 0 0 12"
                                           Visibility="{Binding HasLocalSites, Converter={StaticResource BoolToVisibility}}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -660,7 +740,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock Text="Contacts" Style="{StaticResource SectionHeaderText}" Margin="0 12 0 0"
+                            <TextBlock Text="Contacts" Style="{StaticResource SectionHeaderText}"
                                        Visibility="{Binding HasContacts, Converter={StaticResource BoolToVisibility}}" />
                             <ItemsControl ItemsSource="{Binding Contacts}"
                                           Visibility="{Binding HasContacts, Converter={StaticResource BoolToVisibility}}">
@@ -669,8 +749,8 @@
                                         <Border Style="{StaticResource CardBorder}" Margin="0 6 0 0" Padding="10">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                <TextBlock Text="{Binding Email}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                <TextBlock Text="{Binding Phone}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                <TextBox Text="{Binding Email, Mode=OneWay}" AutomationProperties.Name="Email" Style="{StaticResource SelectableText}" />
+                                                <TextBox Text="{Binding Phone, Mode=OneWay}" AutomationProperties.Name="Phone" Style="{StaticResource SelectableText}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -704,79 +784,87 @@
                             <Border Grid.Row="0" Padding="8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0 0 0 1">
                                 <TextBox Text="{Binding FixSearchText, UpdateSourceTrigger=PropertyChanged}"
                                          Style="{StaticResource SearchTextBoxStyle}"
+                                         AutomationProperties.Name="Search actions"
+                                         IsEnabled="{Binding IsFixIdle}"
                                          Tag="Search actions..." />
                             </Border>
 
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0">
-                            <ItemsControl ItemsSource="{Binding FilteredFixesByCategory}">
-                                <ItemsControl.ItemTemplate>
+                            <ListBox Grid.Row="1"
+                                     ItemsSource="{Binding FixesView}"
+                                     SelectedItem="{Binding SelectedFix, Mode=TwoWay}"
+                                     IsSynchronizedWithCurrentItem="False"
+                                     IsEnabled="{Binding IsFixIdle}"
+                                     AutomationProperties.Name="Actions"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource ChipBackgroundBrush}" Padding="10 6">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="11"
+                                                               Foreground="{DynamicResource TextLabelBrush}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                        <Setter Property="AutomationProperties.HelpText" Value="{Binding Description}" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="ActionItem" Padding="7 8 10 8" Background="Transparent"
+                                                            BorderThickness="3 0 0 0" BorderBrush="Transparent">
+                                                        <ContentPresenter />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ActionItem" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="ActionItem" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
+                                                            <Setter TargetName="ActionItem" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0 0 0 4">
-                                            <!-- Category Header -->
-                                            <Border Background="{DynamicResource ChipBackgroundBrush}"
-                                                    Padding="10 6"
-                                                    Margin="0 0 0 2">
+                                        <DockPanel ToolTip="{Binding Description}">
+                                            <Path DockPanel.Dock="Right"
+                                                  Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z"
+                                                  Fill="{DynamicResource WarningBorderBrush}"
+                                                  Width="12" Height="12"
+                                                  Stretch="Uniform"
+                                                  VerticalAlignment="Center"
+                                                  Margin="4 0 0 0"
+                                                  ToolTip="Requires administrator"
+                                                  Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
+                                            <StackPanel>
                                                 <TextBlock Text="{Binding Name}"
-                                                           FontWeight="SemiBold"
+                                                           FontSize="12"
+                                                           FontWeight="Medium"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Description}"
                                                            FontSize="11"
-                                                           Foreground="{DynamicResource TextLabelBrush}" />
-                                            </Border>
-                                            <!-- Actions in Category -->
-                                            <ItemsControl ItemsSource="{Binding Actions}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border x:Name="ActionItem"
-                                                                Padding="10 8"
-                                                                Background="Transparent"
-                                                                Cursor="Hand"
-                                                                BorderThickness="0 0 0 1"
-                                                                BorderBrush="{DynamicResource CardBorderBrush}">
-                                                            <Border.InputBindings>
-                                                                <MouseBinding MouseAction="LeftClick"
-                                                                              Command="{Binding DataContext.SelectFixCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                              CommandParameter="{Binding}" />
-                                                            </Border.InputBindings>
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <StackPanel Grid.Column="0">
-                                                                    <TextBlock Text="{Binding Name}"
-                                                                               FontSize="12"
-                                                                               FontWeight="Medium"
-                                                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                               TextTrimming="CharacterEllipsis" />
-                                                                    <TextBlock Text="{Binding Description}"
-                                                                               FontSize="10"
-                                                                               Foreground="{DynamicResource TextMutedBrush}"
-                                                                               TextTrimming="CharacterEllipsis"
-                                                                               MaxWidth="200" />
-                                                                </StackPanel>
-                                                                <Path Grid.Column="1"
-                                                                      Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z"
-                                                                      Fill="{DynamicResource WarningForegroundBrush}"
-                                                                      Width="12" Height="12"
-                                                                      Stretch="Uniform"
-                                                                      VerticalAlignment="Center"
-                                                                      Margin="4 0 0 0"
-                                                                      ToolTip="Requires administrator"
-                                                                      Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
-                                                            </Grid>
-                                                        </Border>
-                                                        <DataTemplate.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ActionItem" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
-                                                            </Trigger>
-                                                        </DataTemplate.Triggers>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </Grid>
                     </Border>
 
@@ -808,7 +896,7 @@
                                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <Path Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z"
-                                              Fill="{DynamicResource WarningForegroundBrush}"
+                                              Fill="{DynamicResource WarningBorderBrush}"
                                               Width="14" Height="14"
                                               Stretch="Uniform"
                                               VerticalAlignment="Center"
@@ -824,6 +912,7 @@
                                     <TextBlock Text="{Binding SelectedFixAdminText}"
                                                FontSize="11"
                                                Foreground="{DynamicResource WarningForegroundBrush}"
+                                               TextWrapping="Wrap"
                                                Margin="0 4 0 0"
                                                Visibility="{Binding SelectedFix.RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
@@ -835,7 +924,7 @@
                                             Command="{Binding ToggleFixCommand}">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <Path Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z"
-                                                  Fill="{DynamicResource WarningForegroundBrush}"
+                                                  Fill="{DynamicResource WarningBorderBrush}"
                                                   Width="14" Height="14"
                                                   Stretch="Uniform"
                                                   Margin="0 0 6 0"
@@ -852,7 +941,7 @@
                         <Border Grid.Row="0"
                                 Grid.RowSpan="3"
                                 Padding="16"
-                                Visibility="{Binding HasSelectedFix, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                                Visibility="{Binding HasNoSelectedFix, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="Select an action"
                                            FontSize="16"
@@ -904,7 +993,7 @@
                                                     Visibility="{Binding IsFixRunning, Converter={StaticResource BoolToVisibility}}">
                                                 <TextBlock Text="Running..."
                                                            FontSize="10"
-                                                           Foreground="White"
+                                                           Foreground="{DynamicResource AccentForegroundBrush}"
                                                            FontWeight="Medium" />
                                             </Border>
                                             <!-- Success Indicator -->
@@ -918,6 +1007,19 @@
                                                 <TextBlock Text="Success"
                                                            FontSize="10"
                                                            Foreground="{DynamicResource SuccessForegroundBrush}"
+                                                           FontWeight="Medium" />
+                                            </Border>
+                                            <!-- Failure Indicator -->
+                                            <Border Background="{DynamicResource WarningBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource WarningBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="4"
+                                                    Padding="6 2"
+                                                    Margin="8 0 0 0"
+                                                    Visibility="{Binding FixFailed, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Text="Failed"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource WarningForegroundBrush}"
                                                            FontWeight="Medium" />
                                             </Border>
                                         </StackPanel>
@@ -943,6 +1045,7 @@
                                                   HorizontalScrollBarVisibility="Auto"
                                                   Padding="8">
                                         <TextBox Text="{Binding FixOutput, Mode=OneWay}"
+                                                 AutomationProperties.Name="Action output"
                                                  FontFamily="Consolas, Courier New, monospace"
                                                  FontSize="11"
                                                  Foreground="{DynamicResource OutputForegroundBrush}"
@@ -982,6 +1085,7 @@
                                Margin="0 0 8 0" />
                     <ComboBox ItemsSource="{Binding AvailableThemes}"
                               SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                              AutomationProperties.Name="Theme"
                               Style="{StaticResource ThemedComboBoxStyle}"
                               Width="100"
                               Height="28"
@@ -992,28 +1096,14 @@
                     <TextBlock Text="{Binding LastUpdatedText}"
                                Foreground="{DynamicResource TextMutedBrush}"
                                FontSize="11"
-                               FontStyle="Italic"
                                VerticalAlignment="Center" />
-                    <Border Background="{DynamicResource WarningBackgroundBrush}"
-                            BorderBrush="{DynamicResource WarningBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="6 2"
-                            Margin="8 0 0 0"
-                            Visibility="{Binding IsUsingCachedData, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Offline"
-                                   Foreground="{DynamicResource WarningForegroundBrush}"
-                                   FontSize="10"
-                                   FontWeight="Medium" />
-                    </Border>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Refresh"
-                            Style="{StaticResource ChipButtonStyle}"
+                    <Button Content="{Binding RefreshButtonText}"
+                            Style="{StaticResource CloseButtonStyle}"
                             Command="{Binding RefreshCommand}"
-                            Margin="0 0 8 0"
-                            MinWidth="70" />
+                            Margin="0 0 8 0" />
                     <Button Content="Close"
                             Style="{StaticResource CloseButtonStyle}"
                             IsCancel="True"

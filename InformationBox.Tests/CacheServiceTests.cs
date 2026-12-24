@@ -6,6 +6,7 @@ using Xunit;
 
 namespace InformationBox.Tests;
 
+[Collection("Cache file")]
 public class CacheServiceTests
 {
     [Fact]

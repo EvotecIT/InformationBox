@@ -12,6 +12,9 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style x:Key="OtpListItemStyle" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+            <!-- The buttons inside each row take the focus, not the row itself. -->
+            <Setter Property="Focusable" Value="False" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
@@ -27,6 +30,8 @@
             </Setter>
         </Style>
         <Style x:Key="OtpQrListItemStyle" TargetType="ListBoxItem" BasedOn="{StaticResource OtpListItemStyle}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            <Setter Property="Focusable" Value="True" />
             <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -69,7 +74,8 @@
             <StackPanel>
                 <TextBlock Text="One-time passwords" FontSize="16" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock Text="Stored encrypted for this Windows account"
+                <TextBlock Text="Encrypted for this Windows account. Copied codes are cleared after 30 seconds."
+                           TextWrapping="Wrap"
                            Foreground="{DynamicResource TextMutedBrush}"
                            FontSize="11" Margin="0,4,0,0" />
             </StackPanel>
@@ -83,7 +89,11 @@
                 <Button Content="Add QR" Width="90" Margin="8,0,0,0"
                         Command="{Binding StartAutoScanCommand}"
                         Style="{DynamicResource ChipButtonStyle}" />
-                <CheckBox Content="Compact" Margin="8,6,0,0"
+                <CheckBox Content="Show codes" Margin="8,6,0,0"
+                          IsChecked="{Binding ShowCodes}"
+                          Foreground="{DynamicResource TextSecondaryBrush}"
+                          VerticalAlignment="Center" />
+                <CheckBox Content="Compact" Margin="12,6,0,0"
                           IsChecked="{Binding IsCompactMode}"
                           Foreground="{DynamicResource TextSecondaryBrush}"
                           VerticalAlignment="Center" />
@@ -98,11 +108,12 @@
                 Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
                 <StackPanel Visibility="{Binding HasSelectedAccount, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="Credential ID"
+                    <TextBlock Text="Account"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                     <ComboBox Margin="0,6,0,0"
                               ItemsSource="{Binding Accounts}"
                               SelectedItem="{Binding SelectedAccount}"
+                              AutomationProperties.Name="Account"
                               Style="{DynamicResource ThemedComboBoxStyle}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
@@ -173,14 +184,16 @@
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                VerticalAlignment="Center" />
                     <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,6"
-                             Text="{Binding ManualIssuer, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Issuer"
+                                 Text="{Binding ManualIssuer, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource OtpTextBoxStyle}" />
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Text="Label"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                VerticalAlignment="Center" Margin="0,6,0,0" />
                     <TextBox Grid.Row="1" Grid.Column="1" Margin="0,6,0,6"
-                             Text="{Binding ManualLabel, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Label"
+                                 Text="{Binding ManualLabel, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource OtpTextBoxStyle}" />
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="Secret (Base32)"
@@ -192,6 +205,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Grid.Column="0"
+                                 AutomationProperties.Name="Secret"
                                  Text="{Binding ManualSecretBase32, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{StaticResource OtpTextBoxStyle}" />
                         <Button Grid.Column="1" Margin="8,0,0,0" Content="Generate"
@@ -205,6 +219,7 @@
                     <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,6,0,6"
                               ItemsSource="{Binding AvailablePresets}"
                               SelectedItem="{Binding SelectedPreset}"
+                              AutomationProperties.Name="Preset"
                               Style="{DynamicResource ThemedComboBoxStyle}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate><TextBlock Text="{Binding Name, Mode=OneWay}" /></DataTemplate>
@@ -215,6 +230,7 @@
                                 Visibility="{Binding IsHotpPreset, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Counter (HOTP)" Foreground="{DynamicResource TextSecondaryBrush}" />
                         <TextBox Margin="0,4,0,0"
+                                 AutomationProperties.Name="Counter"
                                  Text="{Binding ManualCounterText, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{StaticResource OtpTextBoxStyle}" />
                     </StackPanel>
@@ -336,7 +352,7 @@
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
-            <ListBox MaxHeight="360" ItemsSource="{Binding Accounts}"
+            <ListBox MaxHeight="360" ItemsSource="{Binding Accounts}" AutomationProperties.Name="Accounts"
                      ItemContainerStyle="{StaticResource OtpListItemStyle}"
                      BorderThickness="0"
                      Background="Transparent"

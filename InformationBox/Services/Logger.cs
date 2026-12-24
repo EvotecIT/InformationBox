@@ -8,6 +8,7 @@ namespace InformationBox.Services;
 /// </summary>
 public static class Logger
 {
+    private const long MaxLogBytes = 1024 * 1024;
     private static readonly object Sync = new();
     private static readonly string LogFilePath;
 
@@ -15,7 +16,7 @@ public static class Logger
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InformationBox", "logs");
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "InformationBox", "logs");
             Directory.CreateDirectory(folder);
             LogFilePath = Path.Combine(folder, "log.txt");
         }
@@ -47,6 +48,11 @@ public static class Logger
             var line = $"{DateTime.UtcNow:O} [{level}] {message}";
             lock (Sync)
             {
+                if (new FileInfo(LogFilePath) is { Exists: true, Length: > MaxLogBytes })
+                {
+                    File.Move(LogFilePath, LogFilePath + ".old", overwrite: true);
+                }
+
                 File.AppendAllText(LogFilePath, line + Environment.NewLine);
             }
         }

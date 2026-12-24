@@ -16,7 +16,7 @@
     <!-- Text Colors -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#000000" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#333333" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#808080" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#595959" />
     <SolidColorBrush x:Key="TextLabelBrush" Color="#555555" />
 
     <!-- Cards -->
@@ -30,7 +30,7 @@
     <SolidColorBrush x:Key="StatusCardDividerBrush" Color="#ACA899" />
     <SolidColorBrush x:Key="StatusCardLabelBrush" Color="#333333" />
     <SolidColorBrush x:Key="StatusCardValueBrush" Color="#000080" />
-    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#666666" />
+    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#4d4d4d" />
 
     <!-- Tabs -->
     <SolidColorBrush x:Key="TabInactiveForegroundBrush" Color="#333333" />
@@ -60,7 +60,7 @@
     <SolidColorBrush x:Key="ComboBoxForegroundBrush" Color="#000000" />
     <SolidColorBrush x:Key="ComboBoxHoverBackgroundBrush" Color="#E0DED6" />
     <SolidColorBrush x:Key="ComboBoxDropdownBackgroundBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="ComboBoxItemHoverBrush" Color="#316AC5" />
+    <SolidColorBrush x:Key="ComboBoxItemHoverBrush" Color="#D4E0F5" />
 
     <!-- Warning Banner -->
     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFFFC0" />

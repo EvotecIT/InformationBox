@@ -16,10 +16,20 @@ public static class NetworkInfoProvider
     /// <returns>A snapshot describing the current network connection.</returns>
     public static NetworkStatus GetCurrentStatus()
     {
-        var interfaces = NetworkInterface.GetAllNetworkInterfaces();
-        var active = interfaces
-            .Where(IsCandidate)
-            .OrderByDescending(Priority)
+        var up = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(ni => ni.OperationalStatus == OperationalStatus.Up && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .ToArray();
+        var isVpn = up.Any(ni => IsVpnAdapter(ni.NetworkInterfaceType, ni.Description));
+
+        // A Hyper-V external switch takes over the gateway of the physical adapter, so virtual
+        // adapters count when they have one. Host-only and container switches do not.
+        var active = up
+            .Select(ni => (Adapter: ni, HasGateway: HasGateway(ni), IsVirtual: IsVirtualAdapter(ni)))
+            .Where(c => c.HasGateway || !c.IsVirtual)
+            .OrderByDescending(c => c.HasGateway)
+            .ThenBy(c => c.IsVirtual)
+            .ThenByDescending(c => Priority(c.Adapter.NetworkInterfaceType))
+            .Select(c => c.Adapter)
             .FirstOrDefault();
 
         if (active is null)
@@ -33,22 +43,50 @@ public static class NetworkInfoProvider
             .Address
             .ToString();
 
-        var connectionType = Describe(active.NetworkInterfaceType);
-        var isVpn = active.NetworkInterfaceType is NetworkInterfaceType.Ppp or NetworkInterfaceType.Tunnel;
+        var connectionType = IsVpnAdapter(active.NetworkInterfaceType, active.Description)
+            ? "VPN"
+            : Describe(active.NetworkInterfaceType);
         var ssid = active.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? TryGetWifiSsid() : null;
-
         return new NetworkStatus(connectionType, active.Name, ssid, ip, isVpn);
     }
 
-    private static bool IsCandidate(NetworkInterface ni)
-        => ni.OperationalStatus == OperationalStatus.Up
-           && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback
-           && !ni.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase);
-
-    private static int Priority(NetworkInterface ni) => ni.NetworkInterfaceType switch
+    /// <summary>
+    /// Recognizes VPN connections, including clients that present themselves as ordinary Ethernet adapters.
+    /// </summary>
+    internal static bool IsVpnAdapter(NetworkInterfaceType type, string description)
     {
-        NetworkInterfaceType.Wireless80211 => 3,
-        NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet => 2,
+        bool Has(string text) => description.Contains(text, StringComparison.OrdinalIgnoreCase);
+        if (NotVpnDescriptions.Any(Has))
+        {
+            return false;
+        }
+
+        return type is NetworkInterfaceType.Ppp or NetworkInterfaceType.Tunnel || VpnDescriptions.Any(Has);
+    }
+
+    // IPv6 transition adapters and driver plumbing exist on machines that have no VPN.
+    private static readonly string[] NotVpnDescriptions =
+        { "Teredo", "ISATAP", "6to4", "IP-HTTPS", "WAN Miniport", "Lightweight Filter", "Packet Scheduler", "-WFP " };
+
+    private static readonly string[] VpnDescriptions =
+    {
+        "VPN", "WireGuard", "Wintun", "TAP-Windows", "PANGP", "AnyConnect", "Cisco Secure Client", "Fortinet",
+        "Juniper Networks", "Pulse Secure", "Check Point", "SonicWall", "F5 Networks", "NordLynx", "Tailscale"
+    };
+
+    private static bool IsVirtualAdapter(NetworkInterface ni) =>
+        ni.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ||
+        IsVpnAdapter(ni.NetworkInterfaceType, ni.Description);
+
+    private static bool HasGateway(NetworkInterface ni) =>
+        ni.GetIPProperties().GatewayAddresses.Any(g =>
+            !g.Address.Equals(System.Net.IPAddress.Any) && !g.Address.Equals(System.Net.IPAddress.IPv6Any));
+
+    private static int Priority(NetworkInterfaceType type) => type switch
+    {
+        // Windows prefers a wired connection over Wi-Fi when both are up.
+        NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet => 3,
+        NetworkInterfaceType.Wireless80211 => 2,
         NetworkInterfaceType.Tunnel or NetworkInterfaceType.Ppp => 1,
         _ => 0
     };

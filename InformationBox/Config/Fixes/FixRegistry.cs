@@ -9,6 +9,52 @@ namespace InformationBox.Config.Fixes;
 /// </summary>
 public static class FixRegistry
 {
+    // Only the current session: other people may be signed in to the same computer.
+    private const string UserProcessHelper = """
+        function Get-UserProcess([string[]]$Name) {
+            $session = (Get-Process -Id $PID).SessionId
+            Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session }
+        }
+
+        """;
+
+    // Asks Outlook to close so it can offer to save drafts. Never force-closes it.
+    private const string CloseOutlook = """
+        function Close-Outlook {
+            $running = @(Get-UserProcess outlook)
+            if ($running.Count -eq 0) { return }
+            $running | ForEach-Object { [void]$_.CloseMainWindow() }
+            for ($i = 0; $i -lt 60 -and (Get-UserProcess outlook); $i++) { Start-Sleep -Seconds 1 }
+            if (Get-UserProcess outlook) { throw 'Outlook is still open. Save your work, close Outlook and try again.' }
+        }
+
+        """;
+
+    private const string CollectLogs = """
+        $outDir = Join-Path $env:TEMP ('InfoBoxLogs_' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $outDir | Out-Null
+        function Save-Log($File, [scriptblock]$Collect) {
+            try { & $Collect | Out-File (Join-Path $outDir $File) } catch { Write-Output "Could not collect ${File}: $_" }
+        }
+        try {
+            Save-Log 'ipconfig.txt' { & "$env:SystemRoot\System32\ipconfig.exe" /all }
+            Save-Log 'dsregcmd.txt' { & "$env:SystemRoot\System32\dsregcmd.exe" /status }
+            Save-Log 'netconfig.txt' { Get-NetIPConfiguration }
+            Save-Log 'adapters.txt' { Get-NetAdapter }
+            Save-Log 'systeminfo.txt' { & "$env:SystemRoot\System32\systeminfo.exe" }
+            Save-Log 'stamp.txt' { Get-Date }
+            $zip = Join-Path ([Environment]::GetFolderPath('Desktop')) ('InfoBoxLogs_' + $env:COMPUTERNAME + '_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.zip')
+            Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zip -Force
+        } finally {
+            Remove-Item -LiteralPath $outDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        # Individual collectors are reported above; their exit codes do not decide the result.
+        $global:LASTEXITCODE = 0
+        Write-Output "Logs saved to: $zip"
+        Set-Clipboard -Value $zip -ErrorAction SilentlyContinue
+        Start-Process "$env:SystemRoot\explorer.exe" -ArgumentList ('/select,"{0}"' -f $zip)
+        """;
+
     private static readonly FixAction[] BuiltInFixes =
     {
         // User-level actions (no admin required).
@@ -20,7 +66,17 @@ public static class FixRegistry
             Name = "Restart OneDrive",
             Description = "Close and start OneDrive to fix simple sync glitches.",
             Category = FixCategory.OneDrive,
-            Command = "$exe = @(\"$env:LOCALAPPDATA\\Microsoft\\OneDrive\\OneDrive.exe\", \"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\") | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($exe) { Stop-Process -Name OneDrive -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; Start-Process $exe; Write-Output 'OneDrive restarted.' }",
+            Command = UserProcessHelper + """
+                $exe = @("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "C:\Program Files\Microsoft OneDrive\OneDrive.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+                if (-not $exe) { throw 'OneDrive is not installed in a known location.' }
+                if (Get-UserProcess OneDrive) {
+                    Start-Process $exe -ArgumentList '/shutdown'
+                    for ($i = 0; $i -lt 30 -and (Get-UserProcess OneDrive); $i++) { Start-Sleep -Seconds 1 }
+                    if (Get-UserProcess OneDrive) { throw 'OneDrive did not close. Try again in a few minutes.' }
+                }
+                Start-Process $exe
+                Write-Output 'OneDrive restarted.'
+                """,
             ConfirmText = "OneDrive will be restarted. Continue?",
             Visible = true,
             Order = 1
@@ -31,7 +87,14 @@ public static class FixRegistry
             Name = "Reset OneDrive",
             Description = "Full OneDrive reset (re-syncs files, no data loss).",
             Category = FixCategory.OneDrive,
-            Command = "$exe = @(\"$env:LOCALAPPDATA\\Microsoft\\OneDrive\\OneDrive.exe\", \"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\") | Where-Object { Test-Path $_ } | Select-Object -First 1; if ($exe) { Start-Process $exe -ArgumentList '/reset' -Wait; Start-Sleep -Seconds 5; Start-Process $exe; Write-Output 'OneDrive reset complete.' }",
+            Command = """
+                $exe = @("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "C:\Program Files\Microsoft OneDrive\OneDrive.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+                if (-not $exe) { throw 'OneDrive is not installed in a known location.' }
+                Start-Process $exe -ArgumentList '/reset' -Wait
+                Start-Sleep -Seconds 5
+                Start-Process $exe
+                Write-Output 'OneDrive reset started. Files will sync again in the background.'
+                """,
             ConfirmText = "OneDrive will reset and re-sync. This may take a while. Continue?",
             Visible = true,
             Order = 2
@@ -44,8 +107,14 @@ public static class FixRegistry
             Name = "Restart Teams",
             Description = "Close and restart Microsoft Teams.",
             Category = FixCategory.Teams,
-            Command = "Stop-Process -Name ms-teams -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; Start-Process 'shell:AppsFolder\\MSTeams_8wekyb3d8bbwe!MSTeams' -ErrorAction SilentlyContinue",
-            ConfirmText = "Teams will be restarted. Continue?",
+            Command = UserProcessHelper + """
+                if (-not (Get-AppxPackage -Name MSTeams)) { throw 'Microsoft Teams is not installed for this user.' }
+                Get-UserProcess ms-teams | Stop-Process -Force
+                Start-Sleep -Seconds 2
+                Start-Process 'shell:AppsFolder\MSTeams_8wekyb3d8bbwe!MSTeams'
+                Write-Output 'Teams restarted.'
+                """,
+            ConfirmText = "Teams will be force-closed. Any active call or meeting will end. Continue?",
             Visible = true,
             Order = 1
         },
@@ -53,10 +122,25 @@ public static class FixRegistry
         {
             Id = "reset-teams-cache",
             Name = "Reset Teams cache",
-            Description = "Clears Teams cache (safe, no data loss).",
+            Description = "Clears Teams cache and local settings, then restarts Teams.",
             Category = FixCategory.Teams,
-            Command = "Stop-Process -Name ms-teams -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; $paths = @(\"$env:LOCALAPPDATA\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\", \"$env:APPDATA\\Microsoft\\Teams\"); foreach ($p in $paths) { if (Test-Path $p) { Get-ChildItem $p -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue } }",
-            ConfirmText = "Teams will close and cache will be cleared. Continue?",
+            Command = UserProcessHelper + """
+                if (-not (Get-AppxPackage -Name MSTeams)) { throw 'Microsoft Teams is not installed for this user.' }
+                Get-UserProcess ms-teams | Stop-Process -Force
+                Start-Sleep -Seconds 2
+                $skipped = 0
+                foreach ($p in @("$env:LOCALAPPDATA\Packages\MSTeams_8wekyb3d8bbwe\LocalCache", "$env:APPDATA\Microsoft\Teams")) {
+                    if (Test-Path $p) {
+                        foreach ($item in Get-ChildItem -LiteralPath $p -Force) {
+                            try { Remove-Item -LiteralPath $item.FullName -Recurse -Force } catch { $skipped++ }
+                        }
+                    }
+                }
+                Start-Process 'shell:AppsFolder\MSTeams_8wekyb3d8bbwe!MSTeams'
+                if ($skipped -gt 0) { throw "Teams restarted, but $skipped cache item(s) were in use and could not be fully removed." }
+                Write-Output 'Teams cache cleared. Teams restarted.'
+                """,
+            ConfirmText = "Teams will be force-closed. Any active call or meeting will end, and custom backgrounds and local settings may be lost. Continue?",
             Visible = true,
             Order = 2
         },
@@ -68,7 +152,9 @@ public static class FixRegistry
             Name = "Clear Edge cache",
             Description = "Opens Edge cache clear dialog.",
             Category = FixCategory.Browser,
-            Command = "Start-Process msedge.exe 'edge://settings/clearBrowserData' -ErrorAction SilentlyContinue",
+            Command = """
+                Start-Process msedge.exe 'edge://settings/clearBrowserData'
+                """,
             ConfirmText = null,
             Visible = true,
             Order = 1
@@ -79,7 +165,9 @@ public static class FixRegistry
             Name = "Clear Chrome cache",
             Description = "Opens Chrome cache clear dialog.",
             Category = FixCategory.Browser,
-            Command = "Start-Process chrome.exe 'chrome://settings/clearBrowserData' -ErrorAction SilentlyContinue",
+            Command = """
+                Start-Process chrome.exe 'chrome://settings/clearBrowserData'
+                """,
             ConfirmText = null,
             Visible = true,
             Order = 2
@@ -90,7 +178,9 @@ public static class FixRegistry
             Name = "Clear Firefox cache",
             Description = "Opens Firefox cache clear dialog.",
             Category = FixCategory.Browser,
-            Command = "Start-Process firefox.exe 'about:preferences#privacy' -ErrorAction SilentlyContinue",
+            Command = """
+                Start-Process firefox.exe 'about:preferences#privacy'
+                """,
             ConfirmText = null,
             Visible = true,
             Order = 3
@@ -103,8 +193,12 @@ public static class FixRegistry
             Name = "Restart Outlook",
             Description = "Close and restart Microsoft Outlook.",
             Category = FixCategory.Office,
-            Command = "Stop-Process -Name outlook -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; Start-Process outlook.exe -ErrorAction SilentlyContinue",
-            ConfirmText = "Outlook will be restarted. Continue?",
+            Command = UserProcessHelper + CloseOutlook + """
+                Close-Outlook
+                Start-Process outlook.exe
+                Write-Output 'Outlook restarted.'
+                """,
+            ConfirmText = "Outlook will be asked to close. Save any open drafts if prompted. Continue?",
             Visible = true,
             Order = 1
         },
@@ -112,10 +206,19 @@ public static class FixRegistry
         {
             Id = "clear-outlook-cache",
             Name = "Clear Outlook cache",
-            Description = "Clears Outlook autocomplete and temporary files.",
+            Description = "Clears Outlook autocomplete suggestions and cached settings.",
             Category = FixCategory.Office,
-            Command = "Stop-Process -Name outlook -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; $cache = \"$env:LOCALAPPDATA\\Microsoft\\Outlook\\RoamCache\"; if (Test-Path $cache) { Remove-Item \"$cache\\*\" -Force -ErrorAction SilentlyContinue }; Start-Process outlook.exe -ErrorAction SilentlyContinue",
-            ConfirmText = "Outlook will restart and cache will be cleared. Continue?",
+            Command = UserProcessHelper + CloseOutlook + """
+                Close-Outlook
+                $cache = "$env:LOCALAPPDATA\Microsoft\Outlook\RoamCache"
+                try {
+                    if (Test-Path $cache) { Remove-Item "$cache\*" -Recurse -Force }
+                } finally {
+                    Start-Process outlook.exe
+                }
+                Write-Output 'Outlook cache cleared. Outlook restarted.'
+                """,
+            ConfirmText = "Outlook will be asked to close and its saved autocomplete suggestions will be removed. Save any open drafts if prompted. Continue?",
             Visible = true,
             Order = 2
         },
@@ -125,8 +228,19 @@ public static class FixRegistry
             Name = "Repair Teams add-in",
             Description = "Re-registers the Teams meeting add-in for Outlook.",
             Category = FixCategory.Office,
-            Command = "Stop-Process -Name outlook -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; $addinPath = \"$env:LOCALAPPDATA\\Microsoft\\TeamsMeetingAddin\\*\\Microsoft.Teams.AddinLoader.dll\"; $dll = Get-ChildItem -Path $addinPath -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($dll) { & \"$env:SystemRoot\\System32\\regsvr32.exe\" /s $dll.FullName }; Start-Process outlook.exe -ErrorAction SilentlyContinue",
-            ConfirmText = "Outlook will restart and the Teams add-in will be repaired. Continue?",
+            Command = UserProcessHelper + CloseOutlook + """
+                $dll = Get-ChildItem -Path "$env:LOCALAPPDATA\Microsoft\TeamsMeetingAddin\*\Microsoft.Teams.AddinLoader.dll" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if (-not $dll) { throw 'The Teams meeting add-in was not found. Nothing was changed.' }
+                Close-Outlook
+                try {
+                    $reg = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', ('"{0}"' -f $dll.FullName) -Wait -PassThru
+                    if ($reg.ExitCode -ne 0) { throw "Registering the add-in failed with exit code $($reg.ExitCode)." }
+                } finally {
+                    Start-Process outlook.exe
+                }
+                Write-Output 'Teams add-in registered. Outlook restarted.'
+                """,
+            ConfirmText = "Outlook will be asked to close and the Teams add-in will be repaired. Save any open drafts if prompted. Continue?",
             Visible = true,
             Order = 3
         },
@@ -134,10 +248,19 @@ public static class FixRegistry
         {
             Id = "clear-office-cache",
             Name = "Clear Office cache",
-            Description = "Clears Office document cache and temporary files.",
+            Description = "Resets the Office document cache. Keeps a backup and unsaved drafts.",
             Category = FixCategory.Office,
-            Command = "$paths = @(\"$env:LOCALAPPDATA\\Microsoft\\Office\\16.0\\OfficeFileCache\", \"$env:LOCALAPPDATA\\Microsoft\\Office\\UnsavedFiles\"); foreach ($p in $paths) { if (Test-Path $p) { Remove-Item \"$p\\*\" -Recurse -Force -ErrorAction SilentlyContinue } }",
-            ConfirmText = "Office cache will be cleared. Continue?",
+            Command = UserProcessHelper + """
+                $open = Get-UserProcess winword, excel, powerpnt, outlook, onenote, msaccess, mspub, visio
+                if ($open) { throw ('Close these Office apps first, then try again: ' + (($open.ProcessName | Sort-Object -Unique) -join ', ')) }
+                $cache = "$env:LOCALAPPDATA\Microsoft\Office\16.0\OfficeFileCache"
+                if (-not (Test-Path $cache)) { throw 'No Office document cache was found. Nothing was changed.' }
+                $backup = 'OfficeFileCache.backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+                Rename-Item -LiteralPath $cache -NewName $backup
+                Write-Output 'Office document cache reset. Office will create a new one.'
+                Write-Output ('The old cache was kept in: ' + (Join-Path (Split-Path $cache) $backup))
+                """,
+            ConfirmText = "Office will start with a new document cache. The old cache is kept as a backup because it can contain changes that have not been uploaded yet. Continue?",
             Visible = true,
             Order = 4
         },
@@ -149,7 +272,17 @@ public static class FixRegistry
             Name = "Release/Renew IP",
             Description = "Releases and renews IP address from DHCP.",
             Category = FixCategory.Network,
-            Command = "& \"$env:SystemRoot\\System32\\ipconfig.exe\" /release; Start-Sleep -Seconds 2; & \"$env:SystemRoot\\System32\\ipconfig.exe\" /renew",
+            Command = """
+                if (-not (Get-NetIPInterface -AddressFamily IPv4 -Dhcp Enabled -ConnectionState Connected -ErrorAction SilentlyContinue)) { throw 'No connected network adapter uses DHCP. Nothing was changed.' }
+                try {
+                    Invoke-Tool "$env:SystemRoot\System32\ipconfig.exe" /release
+                } finally {
+                    Start-Sleep -Seconds 2
+                    Invoke-Tool "$env:SystemRoot\System32\ipconfig.exe" /renew
+                }
+                if (-not (Get-NetIPAddress -AddressFamily IPv4 -PrefixOrigin Dhcp -ErrorAction SilentlyContinue)) { throw 'No address was received from DHCP. Check the network connection.' }
+                Write-Output 'IP address renewed.'
+                """,
             ConfirmText = "Network connection will briefly disconnect. Continue?",
             Visible = true,
             Order = 1
@@ -158,10 +291,21 @@ public static class FixRegistry
         {
             Id = "reset-vpn-adapter",
             Name = "Reset VPN adapter",
-            Description = "Disables/enables VPN adapters to clear stale tunnels.",
+            Description = "Disables/enables VPN adapters to clear stale tunnels (requires admin).",
             Category = FixCategory.Network,
-            Command = "Get-NetAdapter -Name '*vpn*','*VPN*','*Cisco*','*GlobalProtect*' -ErrorAction SilentlyContinue | Disable-NetAdapter -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3; Get-NetAdapter -Name '*vpn*','*VPN*','*Cisco*','*GlobalProtect*' -ErrorAction SilentlyContinue | Enable-NetAdapter -Confirm:$false -ErrorAction SilentlyContinue",
+            Command = """
+                $adapters = @(Get-NetAdapter -Name '*vpn*', '*Cisco*', '*GlobalProtect*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'Disabled' })
+                if ($adapters.Count -eq 0) { throw 'No active VPN adapter was found. Nothing was changed.' }
+                try {
+                    $adapters | Disable-NetAdapter -Confirm:$false
+                    Start-Sleep -Seconds 3
+                } finally {
+                    $adapters | Enable-NetAdapter -Confirm:$false
+                }
+                Write-Output ('VPN adapters reset: ' + ($adapters.Name -join ', '))
+                """,
             ConfirmText = "VPN adapters will be toggled. Continue?",
+            RequiresAdmin = true,
             Visible = true,
             Order = 2
         },
@@ -172,6 +316,7 @@ public static class FixRegistry
             Description = "Tests network connectivity to common endpoints.",
             Category = FixCategory.Network,
             Command = @"Write-Output 'Testing network connectivity...';
+$failed = 0;
 $endpoints = @(
     @{ Name = 'Google DNS'; Target = '8.8.8.8' },
     @{ Name = 'Microsoft'; Target = 'microsoft.com' },
@@ -184,8 +329,10 @@ foreach ($ep in $endpoints) {
         Write-Output ('Testing {0} ({1})... OK - {2}ms' -f $ep.Name, $ep.Target, $ping.ResponseTime);
     } catch {
         Write-Output ('Testing {0} ({1})... FAILED' -f $ep.Name, $ep.Target);
+        $failed++;
     }
 };
+if ($failed -gt 0) { throw ('{0} of {1} endpoints did not respond.' -f $failed, $endpoints.Count) };
 Write-Output 'Connectivity test complete.'",
             ConfirmText = null,
             Visible = true,
@@ -210,8 +357,13 @@ Write-Output 'Connectivity test complete.'",
             Name = "Restart Explorer",
             Description = "Restarts Windows Explorer (taskbar, desktop).",
             Category = FixCategory.Windows,
-            Command = "Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; Start-Process \"$env:SystemRoot\\explorer.exe\"",
-            ConfirmText = "Explorer will restart (taskbar will disappear briefly). Continue?",
+            Command = UserProcessHelper + """
+                Get-UserProcess explorer | Stop-Process -Force
+                Start-Sleep -Seconds 2
+                if (-not (Get-UserProcess explorer)) { Start-Process "$env:SystemRoot\explorer.exe" }
+                Write-Output 'Explorer restarted.'
+                """,
+            ConfirmText = "Explorer will restart. The taskbar will disappear briefly and open folder windows will close. Continue?",
             Visible = true,
             Order = 2
         },
@@ -221,23 +373,25 @@ Write-Output 'Connectivity test complete.'",
             Name = "Clear temp files",
             Description = "Removes temporary files from user profile.",
             Category = FixCategory.Windows,
-            Command = @"Write-Output 'Clearing temporary files...';
-$paths = @($env:TEMP, ""$env:LOCALAPPDATA\Temp"");
-$freed = 0;
-$fileCount = 0;
-foreach ($p in $paths) {
-    if (Test-Path $p) {
-        Write-Output (""Cleaning: {0}"" -f $p);
-        $files = Get-ChildItem $p -Recurse -ErrorAction SilentlyContinue;
-        $sum = ($files | Measure-Object -Property Length -Sum -ErrorAction SilentlyContinue).Sum;
-        if ($sum) { $freed += $sum };
-        $fileCount += $files.Count;
-        $files | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue;
-    }
-};
-Write-Output 'Cleanup complete!';
-Write-Output (""Files processed: {0}"" -f $fileCount);
-Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
+            Command = """
+                $paths = @($env:TEMP, "$env:LOCALAPPDATA\Temp") | Where-Object { Test-Path $_ } | ForEach-Object { (Get-Item -LiteralPath $_).FullName.TrimEnd('\') } | Sort-Object -Unique
+                $freed = 0; $removed = 0; $skipped = 0
+                foreach ($p in $paths) {
+                    Write-Output "Cleaning: $p"
+                    # .net holds the extracted files of running single-file apps, including this one.
+                    foreach ($file in Get-ChildItem -LiteralPath $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { -not $_.FullName.StartsWith("$p\.net\", 'OrdinalIgnoreCase') }) {
+                        $size = $file.Length
+                        try { Remove-Item -LiteralPath $file.FullName -Force; $freed += $size; $removed++ } catch { $skipped++ }
+                    }
+                    foreach ($dir in Get-ChildItem -LiteralPath $p -Recurse -Directory -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending) {
+                        # Only empty folders can be removed this way.
+                        try { [IO.Directory]::Delete($dir.FullName) } catch { }
+                    }
+                }
+                Write-Output "Files removed: $removed"
+                Write-Output "Files in use, left in place: $skipped"
+                Write-Output ('Space freed: {0} MB' -f [math]::Round($freed / 1MB, 2))
+                """,
             ConfirmText = "Temporary files will be deleted. Continue?",
             Visible = true,
             Order = 3
@@ -250,7 +404,7 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Collect basic logs",
             Description = "Gather networking, device, and Azure AD status to a zip on Desktop.",
             Category = FixCategory.Support,
-            Command = @"$outDir = Join-Path $env:TEMP 'InfoBoxLogs'; New-Item -ItemType Directory -Force -Path $outDir | Out-Null; & (Join-Path $env:SystemRoot 'System32\ipconfig.exe') /all > (Join-Path $outDir 'ipconfig.txt'); & (Join-Path $env:SystemRoot 'System32\dsregcmd.exe') /status > (Join-Path $outDir 'dsregcmd.txt') 2>&1; Get-NetIPConfiguration | Out-File (Join-Path $outDir 'netconfig.txt'); Get-NetAdapter | Out-File (Join-Path $outDir 'adapters.txt'); & (Join-Path $env:SystemRoot 'System32\systeminfo.exe') > (Join-Path $outDir 'systeminfo.txt') 2>&1; Get-Date | Out-File (Join-Path $outDir 'stamp.txt'); $zip = Join-Path ([Environment]::GetFolderPath('Desktop')) ('InfoBoxLogs_' + $env:COMPUTERNAME + '_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.zip'); Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zip -Force; Set-Clipboard -Value $zip; Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList '/select,', $zip",
+            Command = CollectLogs,
             ConfirmText = null,
             Visible = true,
             Order = 1
@@ -261,7 +415,9 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Collect & email logs",
             Description = "Collects logs to Desktop, copies path, and opens email to support.",
             Category = FixCategory.Support,
-            Command = @"$outDir = Join-Path $env:TEMP 'InfoBoxLogs'; New-Item -ItemType Directory -Force -Path $outDir | Out-Null; & (Join-Path $env:SystemRoot 'System32\ipconfig.exe') /all > (Join-Path $outDir 'ipconfig.txt'); & (Join-Path $env:SystemRoot 'System32\dsregcmd.exe') /status > (Join-Path $outDir 'dsregcmd.txt') 2>&1; Get-NetIPConfiguration | Out-File (Join-Path $outDir 'netconfig.txt'); Get-NetAdapter | Out-File (Join-Path $outDir 'adapters.txt'); & (Join-Path $env:SystemRoot 'System32\systeminfo.exe') > (Join-Path $outDir 'systeminfo.txt') 2>&1; Get-Date | Out-File (Join-Path $outDir 'stamp.txt'); $zip = Join-Path ([Environment]::GetFolderPath('Desktop')) ('InfoBoxLogs_' + $env:COMPUTERNAME + '_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.zip'); Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zip -Force; Set-Clipboard -Value $zip; Start-Process (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList '/select,', $zip; Start-Process ('mailto:' + {{SUPPORT_EMAIL}} + '?subject=InfoBox%20logs%20for%20' + $env:COMPUTERNAME + '&body=Please%20attach%20the%20zip%20file%20shown%20in%20Explorer%20(path%20copied%20to%20clipboard).')",
+            Command = CollectLogs + "\n" + """
+                Start-Process ('mailto:' + {{SUPPORT_EMAIL}} + '?subject=InfoBox%20logs%20for%20' + $env:COMPUTERNAME + '&body=Please%20attach%20the%20zip%20file%20shown%20in%20Explorer%20(path%20copied%20to%20clipboard).')
+                """,
             ConfirmText = "Collect logs and open email? You'll need to attach the file manually.",
             Visible = true,
             Order = 2
@@ -276,7 +432,10 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Flush DNS cache",
             Description = "Clears the DNS resolver cache (requires admin).",
             Category = FixCategory.Network,
-            Command = "Write-Output 'Flushing DNS cache...'; & \"$env:SystemRoot\\System32\\ipconfig.exe\" /flushdns; Write-Output 'DNS cache flushed successfully.'",
+            Command = """
+                Invoke-Tool "$env:SystemRoot\System32\ipconfig.exe" /flushdns
+                Write-Output 'DNS cache flushed successfully.'
+                """,
             ConfirmText = "DNS cache will be flushed. Continue?",
             RequiresAdmin = true,
             Visible = true,
@@ -288,7 +447,10 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Reset Winsock",
             Description = "Resets Winsock catalog (may require restart).",
             Category = FixCategory.Network,
-            Command = "Write-Output 'Resetting Winsock catalog...'; & \"$env:SystemRoot\\System32\\netsh.exe\" winsock reset; Write-Output 'Winsock reset complete.'; Write-Output 'Please restart your computer to apply changes.'",
+            Command = """
+                Invoke-Tool "$env:SystemRoot\System32\netsh.exe" winsock reset
+                Write-Output 'Winsock reset complete. Restart your computer to apply changes.'
+                """,
             ConfirmText = "Winsock will be reset. A computer restart may be required. Continue?",
             RequiresAdmin = true,
             Visible = true,
@@ -300,7 +462,16 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Reset network stack",
             Description = "Full TCP/IP and Winsock reset (requires restart).",
             Category = FixCategory.Network,
-            Command = "Write-Output 'Resetting network stack...'; Write-Output 'Step 1: Winsock reset'; & \"$env:SystemRoot\\System32\\netsh.exe\" winsock reset; Write-Output 'Step 2: TCP/IP reset'; & \"$env:SystemRoot\\System32\\netsh.exe\" int ip reset; Write-Output 'Network stack reset complete.'; Write-Output 'You MUST restart your computer to apply changes.'",
+            Command = """
+                Write-Output 'Step 1: Winsock reset'
+                Invoke-Tool "$env:SystemRoot\System32\netsh.exe" winsock reset
+                Write-Output 'Step 2: TCP/IP reset'
+                try {
+                    Invoke-Tool "$env:SystemRoot\System32\netsh.exe" int ip reset
+                } finally {
+                    Write-Output 'You MUST restart your computer to apply the changes.'
+                }
+                """,
             ConfirmText = "Network stack will be reset. You MUST restart your computer after. Continue?",
             RequiresAdmin = true,
             Visible = true,
@@ -326,15 +497,19 @@ Write-Output (""Space freed: {0} MB"" -f ([math]::Round($freed/1MB, 2)))",
             Name = "Clear print queue",
             Description = "Clears all stuck print jobs.",
             Category = FixCategory.Printing,
-            Command = @"Write-Output 'Clearing print queue...';
-Write-Output 'Stopping Print Spooler...';
-Stop-Service -Name Spooler -Force;
-Start-Sleep -Seconds 2;
-Write-Output 'Removing queued jobs...';
-Remove-Item -Path ""$env:SystemRoot\System32\spool\PRINTERS\*"" -Force -ErrorAction SilentlyContinue;
-Write-Output 'Starting Print Spooler...';
-Start-Service -Name Spooler;
-Write-Output 'Print queue cleared successfully.'",
+            Command = """
+                try {
+                    Write-Output 'Stopping Print Spooler...'
+                    Stop-Service -Name Spooler -Force
+                    Start-Sleep -Seconds 2
+                    Write-Output 'Removing queued jobs...'
+                    Remove-Item -Path "$env:SystemRoot\System32\spool\PRINTERS\*" -Force
+                } finally {
+                    Write-Output 'Starting Print Spooler...'
+                    Start-Service -Name Spooler
+                }
+                Write-Output 'Print queue cleared successfully.'
+                """,
             ConfirmText = "All print jobs will be deleted. Continue?",
             RequiresAdmin = true,
             Visible = true,
@@ -384,7 +559,10 @@ Write-Output 'Print queue cleared successfully.'",
             Name = "Refresh Group Policy (User)",
             Description = "Forces a user policy refresh (no elevation).",
             Category = FixCategory.Windows,
-            Command = "Write-Output 'Refreshing Group Policy (user)...'; & \"$env:SystemRoot\\System32\\gpupdate.exe\" /target:user /force; Write-Output 'Group Policy refresh complete.'",
+            Command = """
+                Invoke-Tool "$env:SystemRoot\System32\gpupdate.exe" /target:user /force
+                Write-Output 'Group Policy refresh complete.'
+                """,
             ConfirmText = "User Group Policy will be refreshed. Continue?",
             RequiresAdmin = false,
             Visible = true,
@@ -396,7 +574,10 @@ Write-Output 'Print queue cleared successfully.'",
             Name = "Refresh Group Policy (Computer)",
             Description = "Refreshes computer policies (typically requires admin).",
             Category = FixCategory.Windows,
-            Command = "Write-Output 'Refreshing Group Policy (computer)...'; & \"$env:SystemRoot\\System32\\gpupdate.exe\" /target:computer /force; Write-Output 'Group Policy refresh complete.'",
+            Command = """
+                Invoke-Tool "$env:SystemRoot\System32\gpupdate.exe" /target:computer /force
+                Write-Output 'Group Policy refresh complete.'
+                """,
             ConfirmText = "Computer Group Policy will be refreshed (admin may be required). Continue?",
             RequiresAdmin = true,
             Visible = true,

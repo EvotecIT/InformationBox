@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using InformationBox.Services;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -46,6 +48,7 @@ public sealed class ConfigLoader
     public async Task<ConfigResult> LoadAsync(CancellationToken cancellationToken = default)
     {
         var embedded = await ReadEmbeddedAsync(cancellationToken).ConfigureAwait(false);
+        var skipped = false;
         foreach (var candidate in _candidates)
         {
             var path = candidate.Path;
@@ -60,6 +63,12 @@ public sealed class ConfigLoader
                 var protectedMachineConfig = ProtectedMachineConfig.HasProtectedAcl(path);
                 if (candidate.RequiresProtectedAcl && !protectedMachineConfig)
                 {
+                    if (File.Exists(path))
+                    {
+                        skipped = true;
+                        Logger.Error($"Configuration ignored: {path} or its folder can be changed by standard users. Only administrators and SYSTEM may have write access.");
+                    }
+
                     continue;
                 }
 
@@ -73,22 +82,93 @@ public sealed class ConfigLoader
                 await using var stream = File.OpenRead(protectedMachineConfig
                     ? ProtectedMachineConfig.MachineConfigPath
                     : path);
-                var config = await JsonSerializer.DeserializeAsync<AppConfig>(stream, SerializerOptions, cancellationToken)
-                    .ConfigureAwait(false);
+                var config = await ReadAsync(stream, cancellationToken).ConfigureAwait(false);
                 if (config is not null)
                 {
                     return new ConfigResult(
                         RestrictExecutionConfig(config, embedded, protectedMachineConfig),
-                        path);
+                        path) { SkippedCandidate = skipped };
                 }
             }
             catch (Exception ex) when (IsRecoverableConfigIssue(ex))
             {
-                // Ignore malformed or unreadable overrides and try the next candidate.
+                // Try the next candidate, but tell the administrator why this one was not used.
+                skipped = true;
+                Logger.Error($"Configuration ignored: {path} could not be read: {ex.Message}");
             }
         }
 
-        return new ConfigResult(embedded, "embedded-default");
+        return new ConfigResult(embedded, "embedded-default") { SkippedCandidate = skipped };
+    }
+
+    private static async Task<AppConfig?> ReadAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var root = await JsonNode.ParseAsync(stream, new JsonNodeOptions { PropertyNameCaseInsensitive = true },
+            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }, cancellationToken)
+            .ConfigureAwait(false);
+        RemoveNulls(root);
+        if (root is JsonObject config && config["tenantOverrides"] is JsonObject tenants)
+        {
+            foreach (var tenant in tenants.Select(entry => entry.Value).OfType<JsonObject>())
+            {
+                foreach (var section in MergedSections)
+                {
+                    InheritFrom(config[section] as JsonObject, tenant[section] as JsonObject);
+                }
+            }
+        }
+
+        return root.Deserialize<AppConfig>(SerializerOptions);
+    }
+
+    // A tenant override that sets one of these sections keeps every property it does not mention.
+    private static readonly string[] MergedSections = { "branding", "layout", "featureFlags", "passwordPolicy", "health" };
+
+    private static void InheritFrom(JsonObject? shared, JsonObject? tenant)
+    {
+        if (shared is null || tenant is null)
+        {
+            return;
+        }
+
+        foreach (var (name, value) in shared)
+        {
+            if (!tenant.ContainsKey(name))
+            {
+                tenant[name] = value?.DeepClone();
+            }
+        }
+    }
+
+    // "links": null means "not set", the same as leaving the property out.
+    private static void RemoveNulls(JsonNode? node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var name in obj.Where(entry => entry.Value is null).Select(entry => entry.Key).ToArray())
+            {
+                obj.Remove(name);
+            }
+
+            foreach (var entry in obj)
+            {
+                RemoveNulls(entry.Value);
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            for (var i = array.Count - 1; i >= 0; i--)
+            {
+                if (array[i] is null)
+                {
+                    array.RemoveAt(i);
+                }
+                else
+                {
+                    RemoveNulls(array[i]);
+                }
+            }
+        }
     }
 
     private static bool IsRecoverableConfigIssue(Exception ex) =>
@@ -148,4 +228,10 @@ public sealed class ConfigLoader
 /// </summary>
 /// <param name="Config">The parsed application configuration.</param>
 /// <param name="Source">Where the configuration was loaded from (path or identifier).</param>
-public sealed record ConfigResult(AppConfig Config, string Source);
+public sealed record ConfigResult(AppConfig Config, string Source)
+{
+    /// <summary>
+    /// Gets whether a configuration file with higher priority exists but could not be used.
+    /// </summary>
+    public bool SkippedCandidate { get; init; }
+}

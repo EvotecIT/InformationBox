@@ -14,16 +14,10 @@ public sealed record Branding
     public string ProductName { get; init; } = "Information Box";
 
     /// <summary>
-    /// Gets the primary accent color (hex).
+    /// Gets an optional accent color (hex) that replaces the accent of every theme.
     /// </summary>
     [JsonPropertyName("primaryColor")]
-    public string PrimaryColor { get; init; } = "#0050b3";
-
-    /// <summary>
-    /// Gets the secondary accent color (hex).
-    /// </summary>
-    [JsonPropertyName("secondaryColor")]
-    public string SecondaryColor { get; init; } = "#e5f1ff";
+    public string? PrimaryColor { get; init; }
 
     /// <summary>
     /// Gets the optional logo asset path or URL displayed in header.
@@ -60,7 +54,7 @@ public sealed record Branding
     /// Gets the support email address used for log collection actions.
     /// </summary>
     [JsonPropertyName("supportEmail")]
-    public string SupportEmail { get; init; } = "support@contoso.com";
+    public string SupportEmail { get; init; } = string.Empty;
 
     /// <summary>
     /// Gets the UI theme. Valid values: "Light", "Dark", "Classic", "Ocean", "Forest", "Sunset", "Auto".

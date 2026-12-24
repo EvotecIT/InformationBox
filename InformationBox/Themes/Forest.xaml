@@ -7,7 +7,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#22c55e" />
     <SolidColorBrush x:Key="AccentBrushDark" Color="#16a34a" />
     <SolidColorBrush x:Key="AccentBrushLight" Color="#15803d" />
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="White" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#052e16" />
     <Color x:Key="AccentShadowColor">#22c55e</Color>
 
     <!-- Window -->
@@ -16,8 +16,8 @@
     <!-- Text Colors -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#dcfce7" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#86efac" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#4ade80" />
-    <SolidColorBrush x:Key="TextLabelBrush" Color="#22c55e" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#86efac" />
+    <SolidColorBrush x:Key="TextLabelBrush" Color="#4ade80" />
 
     <!-- Cards -->
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="#14532d" />
@@ -25,12 +25,12 @@
     <Color x:Key="CardShadowColor">#000000</Color>
 
     <!-- Status Hero Card -->
-    <SolidColorBrush x:Key="StatusCardBackgroundBrush" Color="#15803d" />
+    <SolidColorBrush x:Key="StatusCardBackgroundBrush" Color="#166534" />
     <SolidColorBrush x:Key="StatusCardBorderBrush" Color="#16a34a" />
     <SolidColorBrush x:Key="StatusCardDividerBrush" Color="#22c55e" />
-    <SolidColorBrush x:Key="StatusCardLabelBrush" Color="#86efac" />
+    <SolidColorBrush x:Key="StatusCardLabelBrush" Color="#a7f3c0" />
     <SolidColorBrush x:Key="StatusCardValueBrush" Color="#f0fdf4" />
-    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#4ade80" />
+    <SolidColorBrush x:Key="StatusCardCaptionBrush" Color="#86efac" />
 
     <!-- Tabs -->
     <SolidColorBrush x:Key="TabInactiveForegroundBrush" Color="#86efac" />
@@ -40,16 +40,16 @@
 
     <!-- Buttons -->
     <SolidColorBrush x:Key="ChipBackgroundBrush" Color="#14532d" />
-    <SolidColorBrush x:Key="ChipBorderBrush" Color="#166534" />
+    <SolidColorBrush x:Key="ChipBorderBrush" Color="#15803d" />
     <SolidColorBrush x:Key="ChipForegroundBrush" Color="#86efac" />
-    <SolidColorBrush x:Key="ChipHoverBackgroundBrush" Color="#15803d" />
+    <SolidColorBrush x:Key="ChipHoverBackgroundBrush" Color="#166534" />
     <SolidColorBrush x:Key="ChipHoverBorderBrush" Color="#16a34a" />
-    <SolidColorBrush x:Key="ChipPressedBackgroundBrush" Color="#166534" />
+    <SolidColorBrush x:Key="ChipPressedBackgroundBrush" Color="#15803d" />
 
     <SolidColorBrush x:Key="CloseButtonBackgroundBrush" Color="#14532d" />
     <SolidColorBrush x:Key="CloseButtonForegroundBrush" Color="#86efac" />
     <SolidColorBrush x:Key="CloseButtonBorderBrush" Color="#166534" />
-    <SolidColorBrush x:Key="CloseButtonHoverBackgroundBrush" Color="#15803d" />
+    <SolidColorBrush x:Key="CloseButtonHoverBackgroundBrush" Color="#166534" />
 
     <!-- Footer -->
     <SolidColorBrush x:Key="FooterBorderBrush" Color="#166534" />
@@ -58,9 +58,9 @@
     <SolidColorBrush x:Key="ComboBoxBackgroundBrush" Color="#14532d" />
     <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#166534" />
     <SolidColorBrush x:Key="ComboBoxForegroundBrush" Color="#86efac" />
-    <SolidColorBrush x:Key="ComboBoxHoverBackgroundBrush" Color="#15803d" />
+    <SolidColorBrush x:Key="ComboBoxHoverBackgroundBrush" Color="#166534" />
     <SolidColorBrush x:Key="ComboBoxDropdownBackgroundBrush" Color="#14532d" />
-    <SolidColorBrush x:Key="ComboBoxItemHoverBrush" Color="#15803d" />
+    <SolidColorBrush x:Key="ComboBoxItemHoverBrush" Color="#166534" />
 
     <!-- Warning Banner -->
     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#422006" />

@@ -14,7 +14,7 @@ public sealed record FeatureFlags
     public bool ShowLocalSites { get; init; } = true;
 
     /// <summary>
-    /// Gets a value indicating whether contextual help links are shown.
+    /// Gets a value indicating whether links in the Help section are shown.
     /// </summary>
     [JsonPropertyName("showHelp")]
     public bool ShowHelp { get; init; } = true;
@@ -26,8 +26,14 @@ public sealed record FeatureFlags
     public bool ShowContacts { get; init; } = true;
 
     /// <summary>
-    /// Gets a value indicating whether password health data is rendered.
+    /// Gets a value indicating whether the Health tab is shown.
     /// </summary>
     [JsonPropertyName("showHealth")]
-    public bool ShowHealth { get; init; } = false;
+    public bool ShowHealth { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether the one-time password tab is shown. When off, no vault is created.
+    /// </summary>
+    [JsonPropertyName("showOtp")]
+    public bool ShowOtp { get; init; } = true;
 }

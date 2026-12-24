@@ -1,10 +1,11 @@
 using System;
 using System.IO;
-using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 using InformationBox.Config;
 using InformationBox.Services;
@@ -16,117 +17,11 @@ using Application = System.Windows.Application;
 
 namespace InformationBox;
 
-// Application startup overview:
-// - Load configuration (ConfigLoader) and tenant context (TenantInfoProvider).
-// - Merge tenant overrides, apply theme, and create the main window + tray icon.
-// - Load cached data for instant display, then fetch live password status in the background.
-
 /// <summary>
-/// Application entry point and bootstrapper.
-///
-/// PURPOSE:
-///   Main application bootstrapper that initializes configuration, authentication,
-///   and the UI. This is the primary orchestrator for the application startup sequence.
-///
-/// STARTUP FLOW:
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  1. OnStartup() - Main entry point                             │
-///   │     - Subscribe to Windows theme change events                  │
-///   │     - Load configuration (config.json from multiple locations)  │
-///   └─────────────────────────────────────────────────────────────────┘
-///                                  │
-///                                  ▼
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  2. Detect device join state (TenantInfoProvider)              │
-///   │     - Native API: NetGetAadJoinInformation / DsregGetJoinInfo  │
-///   │     - Fallback: dsregcmd.exe /status parsing                   │
-///   │     - Fallback: Registry keys                                  │
-///   │     - Fallback: AD Domain detection                            │
-///   └─────────────────────────────────────────────────────────────────┘
-///                                  │
-///                                  ▼
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  3. Merge configuration with tenant overrides                  │
-///   │     - Base config + tenantOverrides[tenantId] merged           │
-///   │     - User settings loaded (%LOCALAPPDATA%\settings.json)      │
-///   └─────────────────────────────────────────────────────────────────┘
-///                                  │
-///                                  ▼
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  4. Apply theme and create main window                         │
-///   │     - Theme priority: User setting > Config > Auto-detect      │
-///   │     - Window placement based on layout config                  │
-///   │     - System tray integration if enabled                       │
-///   └─────────────────────────────────────────────────────────────────┘
-///                                  │
-///                                  ▼
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  5. Initialize password provider (async)                       │
-///   │     - AAD joined + ClientId configured → GraphPasswordProvider │
-///   │     - Domain joined only → LdapPasswordAgeProvider             │
-///   │     - No join → No password detection                          │
-///   └─────────────────────────────────────────────────────────────────┘
-///                                  │
-///                                  ▼
-///   ┌─────────────────────────────────────────────────────────────────┐
-///   │  6. Fetch password status and update UI                        │
-///   │     - Cache loaded first for instant display                   │
-///   │     - Live data fetched in background                          │
-///   │     - Cache updated on successful fetch                        │
-///   └─────────────────────────────────────────────────────────────────┘
-///
-/// AUTHENTICATION PROVIDER SELECTION:
-///   The ChoosePasswordProviderAsync() method selects the appropriate provider:
-///
-///   ┌──────────────────────────────────┬────────────────────────────────────┐
-///   │ Condition                        │ Provider Selected                  │
-///   ├──────────────────────────────────┼────────────────────────────────────┤
-///   │ AAD joined + ClientId configured │ GraphPasswordAgeProvider           │
-///   │                                  │ (tries Graph, then LDAP fallback)  │
-///   ├──────────────────────────────────┼────────────────────────────────────┤
-///   │ AAD joined, no ClientId          │ LdapPasswordAgeProvider            │
-///   ├──────────────────────────────────┼────────────────────────────────────┤
-///   │ Domain joined only               │ LdapPasswordAgeProvider            │
-///   ├──────────────────────────────────┼────────────────────────────────────┤
-///   │ Not joined                       │ LdapPasswordAgeProvider (will fail)│
-///   └──────────────────────────────────┴────────────────────────────────────┘
-///
-/// GRAPH AUTHENTICATION FLOW:
-///   When Graph is used, authentication happens via GraphClientFactory:
-///
-///   1. Create InteractiveBrowserCredential with Windows Account Manager (WAM)
-///   2. For AAD-joined devices: Silent SSO via WAM (no prompt)
-///   3. For other devices: Browser popup for interactive sign-in
-///   4. Token cached by Azure.Identity for subsequent calls
-///
-/// CONFIGURATION LOAD ORDER:
-///   1. --config path (command line, future)
-///   2. C:\ProgramData\InformationBox\config.json (machine-wide)
-///   3. %APPDATA%\InformationBox\config.json (user-specific)
-///   4. Assets/config.default.json (embedded defaults)
-///
-/// USER SETTINGS:
-///   Stored in %LOCALAPPDATA%\InformationBox\settings.json
-///   Contains user preferences like theme selection.
-///
-/// CACHING:
-///   Password status is cached to provide instant display on startup.
-///   Cache is refreshed when live data is successfully fetched.
-///
+/// Loads configuration, applies the theme, creates the window and tray icon, and keeps the shown status current.
 /// </summary>
 /// <remarks>
-/// <para><b>Entry points:</b></para>
-/// <list type="bullet">
-///   <item><see cref="OnStartup"/> - Main initialization sequence</item>
-///   <item><see cref="ChoosePasswordProviderAsync"/> - Auth provider selection</item>
-/// </list>
-///
-/// <para><b>Theme management:</b></para>
-/// <list type="bullet">
-///   <item><see cref="ResolveTheme"/> - Determines which theme to apply</item>
-///   <item><see cref="OnUserPreferenceChanged"/> - Handles Windows theme changes</item>
-///   <item><see cref="EnableAutoTheme"/>/<see cref="DisableAutoTheme"/> - Toggle auto-switch</item>
-/// </list>
+/// Command line: <c>--minimized</c> starts in the tray, <c>--config path</c> tries another configuration file first.
 /// </remarks>
 public partial class App : Application {
     // Guard access to shared static state that can be touched from multiple threads (theme changes, tray).
@@ -134,6 +29,9 @@ public partial class App : Application {
     private static bool _autoThemeEnabled;
     private static MainViewModel? _viewModel;
     private static TrayIconService? _trayIcon;
+    private SingleInstance? _instance;
+    private DispatcherTimer? _hourlyRefresh;
+    private DispatcherTimer? _networkRefresh;
 
     /// <summary>
     /// Handles application startup by loading configuration, tenant state, and initializing the window.
@@ -143,12 +41,24 @@ public partial class App : Application {
 
         try {
             base.OnStartup(e);
+            var startup = StartupOptions.Parse(e.Args);
+            _instance = SingleInstance.Acquire();
+            if (_instance is null) {
+                // A second start opens the window that is already in the tray. Sign-in starts stay quiet.
+                if (!startup.Minimized) {
+                    SingleInstance.ShowExisting();
+                }
+
+                Shutdown();
+                return;
+            }
+
 
             // Subscribe to Windows theme changes
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             themeSubscribed = true;
 
-            var loader = new ConfigLoader(ConfigLoader.DefaultCandidatePaths());
+            var loader = new ConfigLoader(ConfigLoader.DefaultCandidatePaths(startup.ConfigPath));
             var loaded = await loader.LoadAsync();
             Logger.Info($"Config loaded from {loaded.Source}");
 
@@ -168,6 +78,7 @@ public partial class App : Application {
 
             // Apply theme: prefer user setting, then config, then auto-detect from Windows
             var themeToApply = ResolveTheme(userSettings.Theme, merged.Branding.Theme);
+            ThemeManager.AccentColor = merged.Branding.PrimaryColor;
             ThemeManager.ApplyTheme(themeToApply);
             Logger.Info($"Theme applied: {ThemeManager.CurrentTheme} (requested={themeToApply}, user={userSettings.Theme}, config={merged.Branding.Theme}, autoMode={ThemeManager.IsAutoMode})");
 
@@ -178,7 +89,7 @@ public partial class App : Application {
                                     string.Equals(merged.Branding.Theme, "Auto", StringComparison.OrdinalIgnoreCase));
             }
 
-            var viewModel = new MainViewModel(merged, loaded.Source, userSettings);
+            var viewModel = new MainViewModel(merged, loaded.Source, userSettings) { HasConfigWarning = loaded.SkippedCandidate };
             viewModel.UpdateTenant(tenant);
             lock (StateLock) {
                 _viewModel = viewModel;
@@ -214,19 +125,24 @@ public partial class App : Application {
                 _trayIcon = trayIcon;
             }
 
-            window.Show();
-
-            if (merged.Layout.StartMinimized) {
-                window.WindowState = WindowState.Minimized;
-                if (merged.Layout.TrayOnly) {
-                    window.Hide();
-                }
+            var startHidden = startup.Minimized || merged.Layout.StartMinimized;
+            var windowHandle = GetWindowHandle(window);
+            if (startHidden && window.MinimizeToTrayOnClose) {
+                Logger.Info("Started in the tray");
+            } else {
+                window.WindowState = startHidden ? WindowState.Minimized : WindowState.Normal;
+                window.Show();
             }
 
-            var windowHandle = GetWindowHandle(window);
+            _instance.Listen(() => Dispatcher.InvokeAsync(trayIcon.ShowWindow));
+            SingleInstance.RegisterForUpgradeRestart();
 
-            // Fetch password status in background to avoid blocking UI thread
-            _ = FetchPasswordStatusAsync(viewModel, tenant, merged, windowHandle, cacheLoaded);
+            viewModel.StatusLookup = interactive => LookUpStatusAsync(tenant, merged, interactive ? windowHandle : IntPtr.Zero);
+            viewModel.PasswordStatusRefreshed += (_, _) => RemindAboutPassword(viewModel, trayIcon, userSettings);
+
+            // Only a window the user can see may be followed by a sign-in prompt.
+            _ = viewModel.RefreshAsync(interactive: !startHidden);
+            StartBackgroundRefresh(viewModel);
         } catch (Exception ex) {
             Logger.Error("Startup failed", ex);
 
@@ -237,7 +153,7 @@ public partial class App : Application {
             TrayIcon?.Dispose();
             ViewModel?.Dispose();
 
-            System.Windows.MessageBox.Show("Information Box failed to start. Please contact support.", "Startup error", MessageBoxButton.OK, MessageBoxImage.Error);
+            System.Windows.MessageBox.Show($"Information Box could not start. Details are in {Logger.LogFile}", "Startup error", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -247,125 +163,82 @@ public partial class App : Application {
         return helper.Handle != IntPtr.Zero ? helper.Handle : helper.EnsureHandle();
     }
 
-    private static async Task FetchPasswordStatusAsync(
-        MainViewModel viewModel,
-        TenantContext tenant,
-        AppConfig merged,
-        IntPtr windowHandle,
-        bool cacheLoaded) {
-        try {
-            var passwordProvider = await ChoosePasswordProviderAsync(tenant, merged.Auth, windowHandle).ConfigureAwait(false);
-            var pwdStatus = await passwordProvider.GetAsync(merged.PasswordPolicy, tenant).ConfigureAwait(false);
-
-            await Current.Dispatcher.InvokeAsync(() => {
-                viewModel.UpdatePasswordStatus(pwdStatus);
-                if (passwordProvider is GraphPasswordAgeProvider graphProvider && graphProvider.LastIdentity is not null) {
-                    viewModel.UpdateIdentity(graphProvider.LastIdentity);
-                }
-            });
-
-            Logger.Info($"Password status: daysLeft={pwdStatus.DaysLeft} policyDays={pwdStatus.PolicyDays}");
-
-            await viewModel.SaveToCacheAsync().ConfigureAwait(false);
-        } catch (HttpRequestException ex) {
-            Logger.Error("Password status retrieval failed (network)", ex);
-            await HandlePasswordErrorAsync(viewModel, cacheLoaded);
-        } catch (UnauthorizedAccessException ex) {
-            Logger.Error("Password status retrieval failed (unauthorized)", ex);
-            await HandlePasswordErrorAsync(viewModel, cacheLoaded);
-        } catch (TaskCanceledException ex) {
-            Logger.Error("Password status retrieval failed (timeout/canceled)", ex);
-            await HandlePasswordErrorAsync(viewModel, cacheLoaded);
-        } catch (Exception ex) {
-            Logger.Error("Password status retrieval failed", ex);
-
-            await HandlePasswordErrorAsync(viewModel, cacheLoaded);
-        }
-    }
-
-    private static async Task HandlePasswordErrorAsync(MainViewModel viewModel, bool cacheLoaded) {
-        if (!cacheLoaded) {
-            await Current.Dispatcher.InvokeAsync(() =>
-                viewModel.UpdatePasswordStatus(new PasswordAgeResult(null, null, null)));
-            Logger.Info("No cache available, showing unavailable status");
-        } else {
-            Logger.Info("Live fetch failed but cached data preserved for offline display");
-        }
+    private static async Task<StatusLookupResult> LookUpStatusAsync(TenantContext tenant, AppConfig config, IntPtr windowHandle) {
+        var provider = await ChoosePasswordProviderAsync(tenant, config.Auth, windowHandle).ConfigureAwait(false);
+        var status = await provider.GetAsync(config.PasswordPolicy, tenant).ConfigureAwait(false);
+        return new StatusLookupResult(status, (provider as GraphPasswordAgeProvider)?.LastIdentity);
     }
 
     /// <summary>
-    /// Selects the appropriate password provider based on device join state and configuration.
+    /// Refreshes every hour and shortly after the network changes, so a window left open for days stays correct.
     /// </summary>
-    /// <remarks>
-    /// <para><b>Provider selection logic:</b></para>
-    /// <list type="number">
-    ///   <item>If device is Azure AD joined AND ClientId is configured in auth section:
-    ///     <list type="bullet">
-    ///       <item>Try to create Graph client with WAM (Windows Account Manager) authentication</item>
-    ///       <item>For AAD-joined devices: Silent SSO (no user interaction needed)</item>
-    ///       <item>For other devices: Interactive browser sign-in</item>
-    ///       <item>If Graph client creation succeeds: Use GraphPasswordAgeProvider</item>
-    ///     </list>
-    ///   </item>
-    ///   <item>If Graph is unavailable or not configured: Use LdapPasswordAgeProvider</item>
-    /// </list>
-    ///
-    /// <para><b>GraphPasswordAgeProvider features:</b></para>
-    /// <list type="bullet">
-    ///   <item>Queries Microsoft Graph /me endpoint for user profile</item>
-    ///   <item>Gets lastPasswordChangeDateTime and passwordPolicies</item>
-    ///   <item>For synced accounts: Falls back to LDAP to check on-prem "never expires" flag</item>
-    ///   <item>Uses CloudDays policy for cloud-only accounts</item>
-    ///   <item>Uses OnPremDays policy for synced (hybrid) accounts</item>
-    /// </list>
-    ///
-    /// <para><b>LdapPasswordAgeProvider features:</b></para>
-    /// <list type="bullet">
-    ///   <item>Queries on-premises Active Directory via LDAP</item>
-    ///   <item>Gets pwdLastSet and userAccountControl attributes</item>
-    ///   <item>Checks UAC flag 0x10000 for "password never expires"</item>
-    ///   <item>Always uses OnPremDays policy</item>
-    /// </list>
-    /// </remarks>
-    /// <param name="tenant">Current tenant context from TenantInfoProvider.</param>
-    /// <param name="auth">Authentication configuration containing ClientId.</param>
-    /// <param name="parentWindow">Window handle for WAM authentication dialogs.</param>
-    /// <returns>The selected password provider instance.</returns>
-    private static async Task<IPasswordAgeProvider> ChoosePasswordProviderAsync(TenantContext tenant, AuthConfig auth, IntPtr parentWindow) {
-        // Step 1: Check if Graph authentication is possible.
-        // Requirements for Graph:
-        // - Device must be Azure AD joined (tenant.AzureAdJoined = true)
-        // - ClientId must be configured in config.json auth section
-        //
-        // Without both conditions, we skip Graph and use LDAP directly.
-        if (tenant.AzureAdJoined && !string.IsNullOrWhiteSpace(auth.ClientId)) {
-            // Step 2: Create Graph client with WAM authentication.
-            // GraphClientFactory.TryCreateAsync:
-            // - Creates InteractiveBrowserCredential with WAM broker
-            // - For AAD-joined devices: Uses Windows Account Manager for SSO
-            // - For other devices: Opens browser for interactive sign-in
-            // - parentWindow ensures auth dialogs appear on the correct window
-            var graph = await GraphClientFactory.TryCreateAsync(auth.ClientId, tenant.TenantId, parentWindow).ConfigureAwait(false);
-            if (graph is not null) {
-                // GraphPasswordAgeProvider does hybrid detection:
-                // Graph API first, then LDAP fallback for synced accounts
-                return new GraphPasswordAgeProvider(graph);
-            }
-            Logger.Info("Graph client unavailable; falling back to LDAP");
+    private void StartBackgroundRefresh(MainViewModel viewModel) {
+        _hourlyRefresh = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        _hourlyRefresh.Tick += (_, _) => _ = viewModel.RefreshAsync(interactive: false);
+        _hourlyRefresh.Start();
+
+        // Connecting to a network raises several events; wait until it settles.
+        _networkRefresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _networkRefresh.Tick += (_, _) => {
+            _networkRefresh.Stop();
+            _ = viewModel.RefreshAsync(interactive: false);
+        };
+        NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
+    }
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e) => Dispatcher.InvokeAsync(() => {
+        _networkRefresh?.Stop();
+        _networkRefresh?.Start();
+    });
+
+    private static void RemindAboutPassword(MainViewModel viewModel, TrayIconService trayIcon, UserSettings settings) {
+        var now = DateTimeOffset.UtcNow;
+        if (!PasswordReminder.IsDue(viewModel.PasswordStatus, settings.LastPasswordReminder, now)) {
+            return;
         }
 
-        // Step 3: Fall back to LDAP provider.
-        // Used when:
-        // - Device is not Azure AD joined (domain-joined only)
-        // - ClientId is not configured
-        // - Graph client creation failed
-        //
-        // LdapPasswordAgeProvider queries on-premises AD directly.
+        trayIcon.ShowNotification(viewModel.ProductName, viewModel.PasswordStatus.AttentionText, System.Windows.Forms.ToolTipIcon.Warning);
+        settings.LastPasswordReminder = PasswordReminder.DayKey(now);
+        settings.Save();
+    }
+
+    /// <summary>
+    /// Uses Microsoft Graph on Entra joined devices when an app registration is configured, and Active Directory otherwise.
+    /// </summary>
+    /// <param name="tenant">Join state of this device.</param>
+    /// <param name="auth">Contains the client ID of the app registration.</param>
+    /// <param name="parentWindow">Owner for a sign-in window, or zero when no prompt may be shown.</param>
+    private static async Task<IPasswordAgeProvider> ChoosePasswordProviderAsync(TenantContext tenant, AuthConfig auth, IntPtr parentWindow) {
+        if (tenant.AzureAdJoined && !string.IsNullOrWhiteSpace(auth.ClientId)) {
+            var graph = await GraphClientFactory.TryCreateAsync(auth.ClientId, tenant.TenantId, parentWindow).ConfigureAwait(false);
+            if (graph is not null) {
+                return new GraphPasswordAgeProvider(graph);
+            }
+
+            Logger.Info("Graph client unavailable; falling back to Active Directory");
+        }
+
         return new LdapPasswordAgeProvider();
     }
 
+    private static Rect GetWorkArea(MultiMonitorBehavior behavior) {
+        var screen = behavior == MultiMonitorBehavior.Primary
+            ? System.Windows.Forms.Screen.PrimaryScreen
+            : System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
+        if (screen is null || System.Windows.Forms.Screen.PrimaryScreen is not { } primary) {
+            return SystemParameters.WorkArea;
+        }
+
+        // Windows Forms reports pixels, WPF positions windows in device-independent units.
+        var scale = SystemParameters.PrimaryScreenWidth / primary.Bounds.Width;
+        var area = screen.WorkingArea;
+        return new Rect(area.X * scale, area.Y * scale, area.Width * scale, area.Height * scale);
+    }
+
     private static void ApplyLayout(Window window, LayoutOptions layout) {
-        var workArea = SystemParameters.WorkArea;
+        var workArea = GetWorkArea(layout.MultiMonitor);
+        window.Width = Math.Min(window.Width, workArea.Width);
+        window.Height = Math.Min(window.Height, workArea.Height);
 
         // Prefer explicit anchors; fall back to legacy corner values only when anchors are default.
         var horizontal = layout.HorizontalAnchor;
@@ -512,8 +385,13 @@ public partial class App : Application {
     /// </summary>
     protected override void OnExit(ExitEventArgs e) {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetworkAddressChanged;
+        _hourlyRefresh?.Stop();
+        _networkRefresh?.Stop();
+        SecretClipboard.Clear();
         TrayIcon?.Dispose();
         ViewModel?.Dispose();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 }

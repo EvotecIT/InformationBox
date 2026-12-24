@@ -11,7 +11,8 @@ public class LdapEscapeTests
     [InlineData("slash\\", "slash\\5c")]
     public void EscapeLdap_EscapesSpecialCharacters(string input, string expected)
     {
-        var escaped = typeof(GraphPasswordAgeProvider)
+        var escaped = typeof(GraphPasswordAgeProvider).Assembly
+            .GetType("InformationBox.Services.DirectoryPasswordReader")!
             .GetMethod("EscapeLdap", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
             .Invoke(null, new object[] { input }) as string;
 

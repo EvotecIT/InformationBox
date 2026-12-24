@@ -4,10 +4,10 @@
     <!-- Dark Theme -->
 
     <!-- Accent Colors -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#3b82f6" />
-    <SolidColorBrush x:Key="AccentBrushDark" Color="#2563eb" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#60a5fa" />
+    <SolidColorBrush x:Key="AccentBrushDark" Color="#3b82f6" />
     <SolidColorBrush x:Key="AccentBrushLight" Color="#1e3a5f" />
-    <SolidColorBrush x:Key="AccentForegroundBrush" Color="White" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#0b1220" />
     <Color x:Key="AccentShadowColor">#3b82f6</Color>
 
     <!-- Window -->
@@ -16,7 +16,7 @@
     <!-- Text Colors -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#f1f5f9" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#cbd5e1" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#64748b" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#a3b1c6" />
     <SolidColorBrush x:Key="TextLabelBrush" Color="#94a3b8" />
 
     <!-- Cards -->

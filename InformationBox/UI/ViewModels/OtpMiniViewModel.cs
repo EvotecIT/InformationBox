@@ -41,6 +41,7 @@ public sealed partial class OtpMiniViewModel : IDisposable, System.ComponentMode
     private OtpPreset? _selectedPreset;
     private string _manualErrorMessage = string.Empty;
 
+    private bool _showCodes;
     private bool _isManualOpen;
     private bool _isQrOpen;
 
@@ -439,6 +440,21 @@ public sealed partial class OtpMiniViewModel : IDisposable, System.ComponentMode
         }
     }
 
+    /// <summary>
+    /// Gets or sets whether codes are readable on screen. Copying works either way.
+    /// </summary>
+    public bool ShowCodes
+    {
+        get => _showCodes;
+        set
+        {
+            if (SetField(ref _showCodes, value))
+            {
+                RefreshCodes();
+            }
+        }
+    }
+
     private static string DescribeSaveFailure(Exception ex) => ex is VaultStorageConflictException
         ? "Another instance changed the vault. Reload before making more changes."
         : "The vault could not be saved. Check permissions and disk space, then try again.";
@@ -478,7 +494,7 @@ public sealed partial class OtpMiniViewModel : IDisposable, System.ComponentMode
         var unixTimeSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         foreach (var row in Accounts)
         {
-            row.Refresh(unixTimeSeconds, showCodes: true);
+            row.Refresh(unixTimeSeconds, ShowCodes);
         }
     }
 

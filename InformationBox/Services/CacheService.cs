@@ -31,7 +31,7 @@ public static class CacheService
     }
 
     // Prevent serving stale data forever; cache entries older than this are discarded.
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromDays(7);
+    internal static readonly TimeSpan CacheTtl = TimeSpan.FromDays(7);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -163,17 +163,6 @@ public sealed class CachedData
     [JsonPropertyName("identity")]
     public CachedIdentity? Identity { get; set; }
 
-    /// <summary>
-    /// Cached tenant information.
-    /// </summary>
-    [JsonPropertyName("tenant")]
-    public CachedTenant? Tenant { get; set; }
-
-    /// <summary>
-    /// Cached network information.
-    /// </summary>
-    [JsonPropertyName("network")]
-    public CachedNetwork? Network { get; set; }
 }
 
 /// <summary>
@@ -192,6 +181,22 @@ public sealed class CachedPasswordStatus
 
     [JsonPropertyName("neverExpires")]
     public bool NeverExpires { get; set; }
+
+    /// <summary>Gets or sets when the password expires.</summary>
+    [JsonPropertyName("expiresUtc")]
+    public DateTimeOffset? ExpiresUtc { get; set; }
+
+    /// <summary>Gets or sets whether the password must be changed at the next sign-in.</summary>
+    [JsonPropertyName("mustChange")]
+    public bool MustChange { get; set; }
+
+    /// <summary>Gets or sets when this status was last confirmed. Missing in caches written by earlier versions.</summary>
+    [JsonPropertyName("checkedUtc")]
+    public DateTimeOffset? CheckedUtc { get; set; }
+
+    /// <summary>Gets or sets whether the expiry was estimated from policy.</summary>
+    [JsonPropertyName("isEstimated")]
+    public bool IsEstimated { get; set; }
 }
 
 /// <summary>
@@ -207,49 +212,4 @@ public sealed class CachedIdentity
 
     [JsonPropertyName("email")]
     public string? Email { get; set; }
-}
-
-/// <summary>
-/// Cached tenant information.
-/// </summary>
-public sealed class CachedTenant
-{
-    [JsonPropertyName("tenantId")]
-    public string? TenantId { get; set; }
-
-    [JsonPropertyName("tenantName")]
-    public string? TenantName { get; set; }
-
-    [JsonPropertyName("domainName")]
-    public string? DomainName { get; set; }
-
-    [JsonPropertyName("joinType")]
-    public string? JoinType { get; set; }
-
-    [JsonPropertyName("azureAdJoined")]
-    public bool AzureAdJoined { get; set; }
-}
-
-/// <summary>
-/// Cached network information.
-/// </summary>
-public sealed class CachedNetwork
-{
-    [JsonPropertyName("computerName")]
-    public string? ComputerName { get; set; }
-
-    [JsonPropertyName("ipAddress")]
-    public string? IpAddress { get; set; }
-
-    [JsonPropertyName("macAddress")]
-    public string? MacAddress { get; set; }
-
-    [JsonPropertyName("adapterName")]
-    public string? AdapterName { get; set; }
-
-    [JsonPropertyName("gateway")]
-    public string? Gateway { get; set; }
-
-    [JsonPropertyName("dnsServers")]
-    public string? DnsServers { get; set; }
 }

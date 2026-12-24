@@ -1,0 +1,127 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EvotecIT/PSPublishModule/main/Schemas/powerforge.dotnetpublish.schema.json",
+  "SchemaVersion": 1,
+  "DotNet": {
+    "ProjectRoot": "..",
+    "SolutionPath": "InformationBox.sln",
+    "Configuration": "Release",
+    "Restore": true,
+    "Clean": false,
+    "Build": true,
+    "NoRestoreInPublish": false,
+    "NoBuildInPublish": false,
+    "Runtimes": [ "win-x64" ]
+  },
+  "Targets": [
+    {
+      "Name": "InformationBox",
+      "Kind": "Desktop",
+      "ProjectPath": "InformationBox/InformationBox.csproj",
+      "Publish": {
+        "Styles": [ "SelfContained", "FrameworkDependent" ],
+        "Framework": "net10.0-windows",
+        "OutputPath": "Artefacts/App/{rid}/{style}",
+        "UseStaging": true,
+        "ClearOutput": true,
+        "Slim": true,
+        "KeepSymbols": false,
+        "KeepDocs": false,
+        "Zip": true,
+        "ZipPath": "Artefacts/Packages/InformationBox-{rid}-{style}.zip"
+      }
+    }
+  ],
+  "Installers": [
+    {
+      "Id": "InformationBox.MSI",
+      "PrepareFromTarget": "InformationBox",
+      "Runtimes": [ "win-x64" ],
+      "Frameworks": [ "net10.0-windows" ],
+      "Styles": [ "SelfContained" ],
+      "StagingPath": "Artefacts/Installer/{rid}/Staging",
+      "ManifestPath": "Artefacts/Installer/{rid}/prepare.json",
+      "OutputPath": "Artefacts/Packages/Installer",
+      "OutputName": "InformationBox-{rid}",
+      "Harvest": "Auto",
+      "HarvestPath": "Artefacts/Installer/{rid}/HarvestedPayload.wxs",
+      "HarvestDirectoryRefId": "INSTALLFOLDER",
+      "HarvestComponentGroupId": "ProductFiles",
+      "Versioning": {
+        "Enabled": true,
+        "Major": 1,
+        "Minor": 0,
+        "Monotonic": true,
+        "ApplyToPublish": true,
+        "StatePath": "Artefacts/Installer/version.state.json",
+        "PropertyName": "ProductVersion"
+      },
+      "Authoring": {
+        "Product": {
+          "Name": "Information Box",
+          "Manufacturer": "Evotec",
+          "Version": "1.0.0",
+          "UpgradeCode": "{dd2c9fbb-ea76-4278-8287-1e7ab1e6a471}",
+          "Scope": "PerMachine",
+          "DowngradeErrorMessage": "A newer version of Information Box is already installed.",
+          "IconPath": "InformationBox/Assets/app.ico"
+        },
+        "CompanyFolderName": "Evotec",
+        "InstallDirectoryName": "InformationBox",
+        "PayloadComponentGroupId": "ProductFiles",
+        "LicenseAgreement": { "Path": "Build/Installer/License.rtf" },
+        "Inputs": [
+          {
+            "Id": "AutoStart",
+            "PropertyName": "AUTOSTART",
+            "Label": "Start when users sign in",
+            "Kind": "ComboBox",
+            "DefaultValue": "1",
+            "Required": true,
+            "Remember": true,
+            "Choices": [
+              { "Value": "1", "Text": "Yes, in the notification area" },
+              { "Value": "0", "Text": "No" }
+            ]
+          }
+        ],
+        "Dialogs": [
+          {
+            "Id": "StartupDlg",
+            "Title": "Startup",
+            "Description": "Choose whether Information Box starts for everyone who signs in to this computer.",
+            "InputIds": [ "AutoStart" ]
+          }
+        ],
+        "Components": [
+          {
+            "Type": "Shortcut",
+            "Id": "StartMenuShortcut",
+            "DirectoryRefId": "ProgramMenuFolder",
+            "Guid": "*",
+            "ShortcutId": "StartMenuShortcutLink",
+            "Name": "Information Box",
+            "Target": "[INSTALLFOLDER]InformationBox.exe",
+            "RegistryKey": "Software\\Evotec\\InformationBox"
+          },
+          {
+            "Type": "RegistryValue",
+            "Id": "StartAtSignIn",
+            "DirectoryRefId": "INSTALLFOLDER",
+            "Guid": "*",
+            "Root": "HKLM",
+            "Key": "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+            "Name": "InformationBox",
+            "Value": "\"[INSTALLFOLDER]InformationBox.exe\" --minimized",
+            "ValueType": "string",
+            "Condition": "AUTOSTART = 1"
+          }
+        ]
+      }
+    }
+  ],
+  "Outputs": {
+    "ManifestJsonPath": "Artefacts/Packages/manifest.json",
+    "ManifestTextPath": "Artefacts/Packages/manifest.txt",
+    "ChecksumsPath": "Artefacts/Packages/SHA256SUMS.txt"
+  }
+}

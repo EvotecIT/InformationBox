@@ -22,6 +22,7 @@ public sealed class OtpAccountRowViewModel : INotifyPropertyChanged
     private readonly OtpVaultSession _session;
     private readonly Action<string> _reportError;
     private bool _cleared;
+    private bool _showCodes = true;
     private readonly Action<string> _copyToClipboard;
     private string _code = string.Empty;
     private string _displayCode = string.Empty;
@@ -47,8 +48,8 @@ public sealed class OtpAccountRowViewModel : INotifyPropertyChanged
     }
 
     public string CountdownDisplay => Account.Type == OtpType.Totp
-        ? TimeRemainingSeconds.ToString(CultureInfo.InvariantCulture)
-        : $"C:{Account.Counter.ToString(CultureInfo.InvariantCulture)}";
+        ? TimeRemainingSeconds.ToString(CultureInfo.InvariantCulture) + " s"
+        : $"Counter {Account.Counter.ToString(CultureInfo.InvariantCulture)}";
 
     public ICommand CopyCommand { get; }
     public ICommand DeleteCommand { get; }
@@ -56,7 +57,7 @@ public sealed class OtpAccountRowViewModel : INotifyPropertyChanged
     public event EventHandler? DeleteRequested;
 
     public OtpAccountRowViewModel(Account account, OtpVaultSession session, Action<string> reportError)
-        : this(account, session, reportError, System.Windows.Clipboard.SetText) { }
+        : this(account, session, reportError, SecretClipboard.Copy) { }
 
     internal OtpAccountRowViewModel(Account account, OtpVaultSession session, Action<string> reportError, Action<string> copyToClipboard)
     {
@@ -66,13 +67,14 @@ public sealed class OtpAccountRowViewModel : INotifyPropertyChanged
         _reportError = reportError ?? throw new ArgumentNullException(nameof(reportError));
 
         _copyToClipboard = copyToClipboard ?? throw new ArgumentNullException(nameof(copyToClipboard));
-        CopyCommand = new RelayCommand(Copy, () => !_cleared && !string.IsNullOrEmpty(_code));
+        CopyCommand = new RelayCommand(Copy, () => !_cleared && Account.Secret is { Length: > 0 } && DisplayCode != "INVALID");
         DeleteCommand = new RelayCommand(() => DeleteRequested?.Invoke(this, EventArgs.Empty), () => !_cleared);
     }
 
     public void Refresh(long unixTimeSeconds, bool showCodes)
     {
         if (_cleared) return;
+        _showCodes = showCodes;
         if (Account.Secret is null || Account.Secret.Length == 0)
         {
             _code = string.Empty;
@@ -166,7 +168,7 @@ public sealed class OtpAccountRowViewModel : INotifyPropertyChanged
         }
         finally
         {
-            Refresh(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), showCodes: true);
+            Refresh(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), _showCodes);
             CommandManager.InvalidateRequerySuggested();
         }
     }
