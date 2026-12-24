@@ -147,6 +147,30 @@ public class RefreshAndConfigTests
         Assert.Equal(shown ? checkedAt : null, saved?.CheckedUtc);
     }
 
+    [Theory]
+    [InlineData(6, true)]
+    [InlineData(8, false)]
+    public async Task Estimate_DoesNotRenewAnAnswerFromTheDomain(int daysOld, bool kept)
+    {
+        using var folder = new TempFolder();
+        using var cache = CacheService.UseCustomCachePath(folder.File("cache.json"));
+        var checkedAt = DateTimeOffset.UtcNow.AddDays(-daysOld);
+        var changed = DateTimeOffset.UtcNow.AddDays(-80);
+        await CacheService.SaveAsync(new CachedData
+        {
+            PasswordStatus = new CachedPasswordStatus { NeverExpires = true, LastChangedUtc = changed.UtcDateTime, CheckedUtc = checkedAt }
+        });
+
+        using var vm = folder.CreateViewModel();
+        await vm.LoadFromCacheAsync();
+        await vm.ApplyLookupAsync(new StatusLookupResult(PasswordAgeResult.Estimate(changed, 90, DateTimeOffset.UtcNow), null));
+
+        Assert.Equal(kept, vm.PasswordStatus.Result.NeverExpires);
+        Assert.Equal(kept, vm.IsUsingCachedData);
+        var saved = (await CacheService.LoadAsync())!.PasswordStatus!;
+        Assert.Equal(kept, saved.CheckedUtc == checkedAt);
+    }
+
     [Fact]
     public void Features_FollowTheConfiguration()
     {

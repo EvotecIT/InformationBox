@@ -803,18 +803,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _passwordChecked = true;
         var known = PasswordStatus.Result;
-        UpdatePasswordStatus(result.Password.HasData ? PasswordAgeResult.PreferExact(known, result.Password) : known);
+        var knownIsRecent = !(_passwordCheckedUtc < DateTimeOffset.UtcNow - CacheService.CacheTtl);
+        var current = !result.Password.HasData ? known
+            : knownIsRecent ? PasswordAgeResult.PreferExact(known, result.Password)
+            : result.Password;
+
+        // An estimate does not confirm an earlier answer from the domain, so that answer keeps its age.
+        var confirmed = result.Password.HasData && ReferenceEquals(current, result.Password);
+        UpdatePasswordStatus(current);
         if (result.Identity is not null)
         {
             UpdateIdentity(result.Identity);
         }
 
-        if (result.Password.HasData)
+        if (confirmed)
         {
             _passwordCheckedUtc = DateTimeOffset.UtcNow;
         }
 
-        if (result.Password.HasData || !known.HasData)
+        if (confirmed || !known.HasData)
         {
             IsUsingCachedData = false;
             LastUpdated = DateTime.UtcNow;
