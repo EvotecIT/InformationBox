@@ -149,7 +149,11 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Gets whether a usable support address is configured.
     /// </summary>
-    public bool CanEmailHelp => MailAddress.TryCreate(Config.Branding.SupportEmail, out _);
+    public bool CanEmailHelp => HelpAddress is not null;
+
+    // The setting may include a display name, which a mail link can't carry.
+    internal string? HelpAddress =>
+        MailAddress.TryCreate(Config.Branding.SupportEmail, out var address) ? address.Address : null;
 
     /// <summary>
     /// Gets the summary exactly as it is copied or sent.
@@ -244,7 +248,11 @@ public sealed partial class MainViewModel
 
     private void EmailHelp()
     {
-        var address = Config.Branding.SupportEmail;
+        if (HelpAddress is not { } address)
+        {
+            return;
+        }
+
         var subject = $"Help needed: {Environment.MachineName}";
         var report = HelpReport;
         var (body, needsPaste) = SupportReport.BuildMailBody(address, subject, report);

@@ -141,13 +141,15 @@ public class ProblemAndHelpTests
     }
 
     [Theory]
-    [InlineData("", false)]
-    [InlineData("not an address", false)]
-    [InlineData("it@example.com", true)]
-    public void Email_IsOfferedOnlyWithAUsableAddress(string address, bool offered)
+    [InlineData("", null)]
+    [InlineData("not an address", null)]
+    [InlineData("it@example.com", "it@example.com")]
+    [InlineData("IT Support <it@example.com>", "it@example.com")]
+    public void Email_IsOfferedOnlyWithAUsableAddress(string configured, string? address)
     {
-        using var vm = CreateViewModel(new AppConfig { Health = NoPings, Branding = new Branding { SupportEmail = address } });
-        Assert.Equal(offered, vm.CanEmailHelp);
+        using var vm = CreateViewModel(new AppConfig { Health = NoPings, Branding = new Branding { SupportEmail = configured } });
+        Assert.Equal(address, vm.HelpAddress);
+        Assert.Equal(address is not null, vm.CanEmailHelp);
     }
 
     [Fact]
