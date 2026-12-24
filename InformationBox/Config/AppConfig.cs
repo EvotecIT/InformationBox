@@ -40,6 +40,24 @@ public sealed record AppConfig
     public IReadOnlyList<ZoneMapping> Zones { get; init; } = Array.Empty<ZoneMapping>();
 
     /// <summary>
+    /// Gets where the zone comes from when it is set on the computer, and the caption used to show it.
+    /// </summary>
+    [JsonPropertyName("zone")]
+    public InfoField Zone { get; init; } = new();
+
+    /// <summary>
+    /// Gets the organization's own rows for the Status tab.
+    /// </summary>
+    [JsonPropertyName("infoRows")]
+    public IReadOnlyList<InfoField> InfoRows { get; init; } = Array.Empty<InfoField>();
+
+    /// <summary>
+    /// Gets the text from IT shown on the Support tab.
+    /// </summary>
+    [JsonPropertyName("supportInfo")]
+    public SupportInfo SupportInfo { get; init; } = new();
+
+    /// <summary>
     /// Gets the environment-specific site shortcuts.
     /// </summary>
     [JsonPropertyName("localSites")]

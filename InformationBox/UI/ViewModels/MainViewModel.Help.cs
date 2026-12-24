@@ -170,6 +170,7 @@ public sealed partial class MainViewModel
             new("Windows", Environment.OSVersion.Version.ToString()),
             new("App version", AppVersion)
         },
+        _customRows,
         NetworkRows,
         _healthRowsCache ?? HealthRows);
 

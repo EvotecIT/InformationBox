@@ -103,6 +103,11 @@ public sealed record UserIdentity(
 
     private static string? TryGetUpn()
     {
+        if (SignInName.TryGet() is { } signInName)
+        {
+            return signInName;
+        }
+
         var dnsDomain = Environment.GetEnvironmentVariable("USERDNSDOMAIN");
         if (!string.IsNullOrWhiteSpace(dnsDomain))
         {
