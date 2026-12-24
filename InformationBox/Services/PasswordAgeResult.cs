@@ -46,7 +46,7 @@ public sealed record PasswordAgeResult(DateTimeOffset? LastChangedUtc, int? Poli
     {
         if (policyDays <= 0)
         {
-            return new PasswordAgeResult(lastChanged, null, null, NeverExpires: true);
+            return new PasswordAgeResult(lastChanged, null, null, NeverExpires: true) { IsEstimated = true };
         }
 
         return lastChanged is null

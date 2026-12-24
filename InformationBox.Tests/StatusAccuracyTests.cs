@@ -101,6 +101,11 @@ public class StatusAccuracyTests
 
         var changedSince = PasswordAgeResult.Estimate(Now.AddDays(-1), 90, Now);
         Assert.Same(changedSince, PasswordAgeResult.PreferExact(exact, changedSince));
+
+        // "No expiry" from the configured number of days is a fallback too.
+        var configured = PasswordAgeResult.Estimate(Now.AddDays(-10), 0, Now);
+        Assert.True(configured.NeverExpires);
+        Assert.Same(exact, PasswordAgeResult.PreferExact(exact, configured));
     }
 
     [Theory]
