@@ -5,4 +5,5 @@ namespace InformationBox.UI.ViewModels;
 /// </summary>
 /// <param name="Label">Column label.</param>
 /// <param name="Value">Associated value text.</param>
-public sealed record InfoRow(string Label, string? Value);
+/// <param name="Issue">What the user can do about this value, or <c>null</c> when it needs no action.</param>
+public sealed record InfoRow(string Label, string? Value, HealthIssue? Issue = null);

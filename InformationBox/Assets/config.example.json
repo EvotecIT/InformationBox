@@ -16,6 +16,7 @@
     "showHelp": true,
     "showContacts": true,
     "showHealth": true,
+    "notifyProblems": true,
     "showOtp": true
   },
   "passwordPolicy": {

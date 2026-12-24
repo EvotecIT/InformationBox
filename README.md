@@ -41,6 +41,8 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 - **Troubleshoot** offers 29 built-in fixes for OneDrive, Teams, networking, Windows and diagnostics; 9 are marked as requiring administrator rights. Protected machine config can customize their presentation.
 - Themeable (Auto/Light/Dark/Classic/Ocean/Forest/Sunset) with white-label branding.
 - Placeholder support in fix commands (`{{SUPPORT_EMAIL}}`, `{{COMPANY_NAME}}`, `{{PRODUCT_NAME}}`).
+- Points out problems such as a full disk, missing network or a waiting restart, with the fix next to each one.
+- Lets users send IT a clear summary of the problem and what they already tried.
 - Warns before a password expires, once a day and in the window, and keeps the status current while the app stays open.
 - Deploys as an MSI with silent install, or as portable packages, from one build script.
 
@@ -69,9 +71,9 @@ If another program changes the vault, Information Box rejects the stale save. Se
 and is never silently replaced.
 
 OTP functionality uses the [AuthIMO NuGet package](https://www.nuget.org/packages/AuthIMO),
-which has a proprietary license and requires a separate agreement with Evotec Services.
-InformationBox's AGPL-3.0 license does not grant rights to that dependency. Set `showOtp` to `false` to turn
-the tab off.
+another Evotec product. It is free to use as part of Information Box, with no separate agreement.
+AuthIMO keeps its own proprietary license, so using the library in other software needs an agreement with
+Evotec Services. Set `showOtp` to `false` to turn the tab off.
 
 ## Application Tabs
 
@@ -79,13 +81,38 @@ The main window has seven tabs:
 
 | Tab | Contents |
 | --- | --- |
-| Status | Password expiry, connection and IPv4 summaries, plus device and network details. |
+| Status | Problems found on this computer with a button for each fix, password expiry, connection and IPv4 summaries, plus device and network details. |
 | Health | Device health checks and their current results. |
 | Account | Account identity details, identity source and a copyable user principal name. |
 | OTP | Encrypted TOTP/HOTP accounts, QR import and code copying. |
 | Network | Adapter and connection details, device overview and shortcuts to network settings. |
-| Support | Configured links, local sites for the current zone and support contacts. Hidden when none are available. |
+| Support | A form for asking IT for help, configured links, local sites for the current zone and support contacts. |
 | Troubleshoot | Built-in fixes grouped by category, confirmation prompts and command results. Hidden when no fixes are visible. |
+
+### Problems and help
+
+The Status tab says what is wrong, what to do about it and offers the matching action or Windows settings page:
+
+| Problem | When it appears |
+| --- | --- |
+| Almost full | Less than 5 GB free on the system drive, or less than 25 GB and under 10% |
+| No network, no address or no internet | No connection, a self-assigned `169.254.x.x` address, or Windows reports no internet and no ping target answers |
+| Restart needed | Windows has updates waiting for a restart, or hasn't restarted for 14 days |
+| OneDrive not running | A work account is set up in OneDrive, but OneDrive isn't running |
+| Old Intune check-in | An enrolled device last synced more than 14 days ago |
+
+An action appears only when the user can run it. After an action finishes, the checks run again. Set `showHealth` to
+`false` to turn off both the Health tab and these messages.
+
+When the window is closed or in the background, a problem that lasts 10 minutes is announced once from the notification
+area. Selecting the message opens the Status tab. Problems the user has already seen there are not announced, one that
+comes and goes is announced at most once a day, and having no network at all is never announced. Set `notifyProblems` to
+`false` to turn the messages off.
+
+**Ask IT for help** on the Support tab adds the problems found, the actions tried since the app started and the main
+device details to the user's description. The user can read all of it first. It never contains one-time password data.
+**Copy summary** is always available. **Email IT** appears when `branding.supportEmail` is a valid address; it opens a
+message in the default mail app and leaves sending to the user.
 
 ## Screenshots & Themes
 The views below use fictional sample data.
@@ -269,7 +296,8 @@ All flags are on by default.
 | `showLocalSites` | Local sites on the Support tab |
 | `showHelp` | Links in the `Help` section |
 | `showContacts` | Contacts on the Support tab |
-| `showHealth` | Health tab |
+| `showHealth` | Health tab, and problems on the Status tab |
+| `notifyProblems` | A message from the notification area, once per problem |
 | `showOtp` | OTP tab |
 
 ## Links, Zones, and Local Sites
@@ -610,4 +638,4 @@ InformationBox/
 
 ## License
 
-InformationBox is licensed under [AGPL-3.0](LICENSE). The AuthIMO dependency has its own proprietary license as described [above](#one-time-passwords).
+InformationBox is licensed under [AGPL-3.0](LICENSE). The AuthIMO library has its own license and is free to use as part of Information Box, as described [above](#one-time-passwords).

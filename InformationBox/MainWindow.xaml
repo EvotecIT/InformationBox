@@ -383,8 +383,41 @@
             </Setter>
         </Style>
 
+        <!-- Shows or hides details below it -->
+        <Style x:Key="DisclosureStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <StackPanel Orientation="Horizontal" Background="Transparent" Margin="10 4 4 4">
+                            <Path x:Name="Arrow" Data="M0 0 L4 4 L0 8" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                                  Width="6" Height="9" VerticalAlignment="Center" RenderTransformOrigin="0.5 0.5" />
+                            <ContentPresenter Margin="6 0 0 0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Search TextBox Style -->
         <Style x:Key="SearchTextBoxStyle" TargetType="TextBox">
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}" />
@@ -401,12 +434,12 @@
                                 CornerRadius="4"
                                 SnapsToDevicePixels="True">
                             <Grid>
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+                                <ScrollViewer x:Name="PART_ContentHost" />
                                 <TextBlock x:Name="Placeholder"
                                            Text="{TemplateBinding Tag}"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="{TemplateBinding Padding}"
-                                           VerticalAlignment="Center"
+                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                            IsHitTestVisible="False"
                                            Visibility="Collapsed" />
                             </Grid>
@@ -488,7 +521,7 @@
         </Grid>
 
         <TabControl Grid.Row="1" Margin="0 4 0 4" x:Name="MainTabs">
-            <TabItem Header="Status">
+            <TabItem Header="Status" IsSelected="{Binding IsStatusSelected, Mode=TwoWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
                         <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0 0 0 12"
@@ -515,6 +548,51 @@
                                                FontSize="12" Foreground="{DynamicResource WarningForegroundBrush}" />
                                 </StackPanel>
                             </DockPanel>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Issues}" Focusable="False"
+                                      AutomationProperties.Name="Problems found"
+                                      Visibility="{Binding HasIssues, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}"
+                                            BorderThickness="1" CornerRadius="8" Padding="12 10" Margin="0 0 0 8"
+                                            AutomationProperties.LiveSetting="Polite">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Issue.Title}" TextWrapping="Wrap"
+                                                       FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                            <TextBlock Text="{Binding Issue.Advice}" TextWrapping="Wrap" Margin="0 2 0 0"
+                                                       FontSize="12" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                            <WrapPanel Margin="-4 8 0 0"
+                                                       Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                                                <Button Style="{StaticResource ChipButtonStyle}"
+                                                        Content="{Binding Fix.Name}"
+                                                        ToolTip="{Binding Fix.Description}"
+                                                        Visibility="{Binding HasFix, Converter={StaticResource BoolToVisibility}}"
+                                                        Command="{Binding DataContext.FixIssueCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource ChipButtonStyle}"
+                                                        Content="{Binding Issue.SettingsText}"
+                                                        Visibility="{Binding Issue.HasSettings, Converter={StaticResource BoolToVisibility}}"
+                                                        Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding Issue.SettingsUrl}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button Style="{StaticResource ChipButtonStyle}" HorizontalAlignment="Left" Margin="0 0 0 10"
+                                Content="Still not working? Ask IT for help"
+                                Visibility="{Binding HasIssues, Converter={StaticResource BoolToVisibility}}"
+                                Command="{Binding GetHelpCommand}" />
+
+                        <Border Background="{DynamicResource SuccessBackgroundBrush}" BorderBrush="{DynamicResource SuccessBorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="12 6" Margin="0 0 0 8"
+                                Visibility="{Binding ShowNoIssues, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="No problems found on this computer."
+                                       FontSize="12" Foreground="{DynamicResource SuccessForegroundBrush}" />
                         </Border>
 
                         <Border CornerRadius="8"
@@ -685,8 +763,42 @@
             </TabItem>
 
             <TabItem Header="Support"
-                     Visibility="{Binding ShowSupportTab, Converter={StaticResource BoolToVisibility}}">
+                     IsSelected="{Binding IsSupportSelected, Mode=TwoWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                    <StackPanel>
+                    <Border Style="{StaticResource CardBorder}" Margin="0 0 0 12">
+                        <StackPanel>
+                            <TextBlock Text="Ask IT for help" Style="{StaticResource SectionHeaderText}" />
+                            <TextBlock Text="Describe the problem. A summary of this computer, the problems found and the actions you tried is added for you."
+                                       TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0 0 0 8" />
+                            <TextBox Text="{Binding HelpDescription, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource SearchTextBoxStyle}"
+                                     AutomationProperties.Name="Describe the problem"
+                                     VerticalContentAlignment="Top"
+                                     AcceptsReturn="True" TextWrapping="Wrap" SpellCheck.IsEnabled="False"
+                                     MaxLength="2000" MinHeight="56" MaxHeight="120"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Tag="What doesn't work, and since when?" />
+                            <WrapPanel Margin="-4 8 0 0">
+                                <Button Style="{StaticResource ChipButtonStyle}" Content="Email IT"
+                                        Visibility="{Binding CanEmailHelp, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding EmailHelpCommand}" />
+                                <Button Style="{StaticResource ChipButtonStyle}" Content="Copy summary"
+                                        Command="{Binding CopyHelpCommand}" />
+                                <ToggleButton IsChecked="{Binding ShowHelpDetails, Mode=TwoWay}"
+                                              Style="{StaticResource DisclosureStyle}" Content="Show what is included" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding HelpStatus}" TextWrapping="Wrap" Margin="0 6 0 0"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Visibility="{Binding HasHelpStatus, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBox Text="{Binding HelpReport, Mode=OneWay}"
+                                     Style="{StaticResource SelectableText}"
+                                     AutomationProperties.Name="Summary for IT"
+                                     Margin="0 8 0 0"
+                                     Visibility="{Binding ShowHelpDetails, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Border>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition>
@@ -758,10 +870,12 @@
                             </ItemsControl>
                         </StackPanel>
                     </Grid>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Troubleshoot"
+                     IsSelected="{Binding IsTroubleshootSelected, Mode=TwoWay}"
                      Visibility="{Binding ShowTroubleshootTab, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -1023,8 +1137,15 @@
                                                            FontWeight="Medium" />
                                             </Border>
                                         </StackPanel>
-                                        <Button Grid.Column="1"
-                                                Style="{StaticResource ChipButtonStyle}"
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Style="{StaticResource ChipButtonStyle}"
+                                                Content="Ask IT for help"
+                                                FontSize="10"
+                                                Height="22"
+                                                Padding="8 2"
+                                                Command="{Binding GetHelpCommand}"
+                                                Visibility="{Binding FixFailed, Converter={StaticResource BoolToVisibility}}" />
+                                        <Button Style="{StaticResource ChipButtonStyle}"
                                                 Content="Clear"
                                                 FontSize="10"
                                                 Height="22"
@@ -1032,6 +1153,7 @@
                                                 Padding="8 2"
                                                 Command="{Binding ClearOutputCommand}"
                                                 Visibility="{Binding HasFixOutput, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
 

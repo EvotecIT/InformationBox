@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -32,6 +33,12 @@ public sealed class UserSettings
     public string? LastPasswordReminder { get; set; }
 
     /// <summary>
+    /// Gets or sets the problems the user already knows about, and when they were told.
+    /// </summary>
+    [JsonPropertyName("notifiedProblems")]
+    public Dictionary<string, DateTimeOffset> NotifiedProblems { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets the OTP vault file path.
     /// </summary>
     [JsonPropertyName("otpVaultPath")]
@@ -58,6 +65,7 @@ public sealed class UserSettings
                 var settings = JsonSerializer.Deserialize<UserSettings>(json);
                 if (settings != null)
                 {
+                    settings.NotifiedProblems ??= new();
                     settings._settingsPath = path;
                     Logger.Info($"User settings loaded from {path}");
                     return settings;

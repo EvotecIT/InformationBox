@@ -28,6 +28,10 @@ public partial class MainWindow : Window
         DataContextChanged += OnDataContextChanged;
         Closing += OnWindowClosing;
         SourceInitialized += OnSourceInitialized;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) (DataContext as MainViewModel)?.RefreshHealth();
+        };
 
         ThemeManager.ThemeApplied += OnThemeApplied;
     }
