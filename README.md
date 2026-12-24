@@ -28,6 +28,7 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 - [Layout & Placement](#layout--placement)
 - [Feature Flags](#feature-flags)
 - [Links, Zones, and Local Sites](#links-zones-and-local-sites)
+- [Your Own Rows and Support Text](#your-own-rows-and-support-text)
 - [Fix Actions](#fix-actions)
 - [One-time passwords](#one-time-passwords)
 - [Password Policy](#password-policy)
@@ -86,7 +87,7 @@ The main window has seven tabs:
 | Account | Account identity details, identity source and a copyable user principal name. |
 | OTP | Encrypted TOTP/HOTP accounts, QR import and code copying. |
 | Network | Adapter and connection details, device overview and shortcuts to network settings. |
-| Support | A form for asking IT for help, configured links, local sites for the current zone and support contacts. |
+| Support | Your own support text, a form for asking IT for help, configured links, local sites for the current zone and support contacts. |
 | Troubleshoot | Built-in fixes grouped by category, confirmation prompts and command results. Hidden when no fixes are visible. |
 
 ### Problems and help
@@ -309,8 +310,49 @@ All flags are on by default.
 "contacts": [ { "label": "IT Service Desk", "email": "servicedesk@example.com", "phone": "+1-800-555-0100" } ]
 ```
 
-- Zones resolve from `USERDNSDOMAIN`; Local Sites are auto-filtered by current zone.
+- The zone comes from the domain of the user's sign-in name (`user@corp.example.com`), then from the Windows domain
+  (`USERDNSDOMAIN`). The first domain with a match is used.
+- An entry also covers its subdomains, and the most specific entry wins.
+- The zone appears next to the computer name. When nothing matches it is hidden, and the log lists the domains that were checked.
+- Local sites with a `zone` appear only in that zone. Those without one always appear.
 - Link and Local Site destinations accept absolute `http://` and `https://` URLs without embedded credentials. File paths and other URI schemes are ignored.
+
+## Your Own Rows and Support Text
+
+```json
+"zone": { "label": "Site", "registryKey": "HKLM\\SOFTWARE\\Contoso\\Device", "registryValue": "Site" },
+"infoRows": [
+  {
+    "label": "Device type",
+    "registryKey": "HKLM\\SOFTWARE\\Contoso\\Device",
+    "registryValue": "Shared",
+    "map": { "Yes": "Shared", "No": "Dedicated" },
+    "fallback": "Dedicated"
+  }
+],
+"supportInfo": { "title": "IT Service Desk", "text": "Open Monday to Friday.\nOutside these hours, call the emergency number." }
+```
+
+`infoRows` adds rows to the device card on the Status tab and to the summary sent to IT. Each row accepts:
+
+| Property | Purpose |
+| --- | --- |
+| `label` | Caption of the row. Rows without one are ignored. |
+| `registryKey`, `registryValue` | Registry value to read. The key starts with `HKLM\` or `HKCU\`. |
+| `environmentVariable` | Environment variable to read. |
+| `value` | Fixed text. |
+| `map` | Friendly text for raw values. Values that aren't listed are shown as they are. |
+| `fallback` | Text used when nothing was found. Without it, the row is hidden. |
+
+The first source that has a value is used: registry, then environment variable, then `value`. Don't point a row at a
+secret, because the user sees it and can send it to IT.
+
+`zone` takes the same properties and is optional. A value found this way wins over `zones`, which helps where the domain
+doesn't tell sites apart. `fallback` is used when no domain matches either, and `label` also adds the zone to the device card.
+
+`supportInfo` shows a text of your own at the top of the Support tab. Use `\n` for a new line.
+
+Changes to the configuration apply the next time the app starts.
 
 ## Fix Actions
 

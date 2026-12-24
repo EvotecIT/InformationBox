@@ -37,6 +37,34 @@ public sealed record TenantOverride
         = null;
 
     /// <summary>
+    /// Gets tenant-specific domain-to-zone mappings.
+    /// </summary>
+    [JsonPropertyName("zones")]
+    public IReadOnlyList<ZoneMapping>? Zones { get; init; }
+        = null;
+
+    /// <summary>
+    /// Gets where the zone comes from for the tenant.
+    /// </summary>
+    [JsonPropertyName("zone")]
+    public InfoField? Zone { get; init; }
+        = null;
+
+    /// <summary>
+    /// Gets the tenant's own rows for the Status tab.
+    /// </summary>
+    [JsonPropertyName("infoRows")]
+    public IReadOnlyList<InfoField>? InfoRows { get; init; }
+        = null;
+
+    /// <summary>
+    /// Gets the tenant's text for the Support tab.
+    /// </summary>
+    [JsonPropertyName("supportInfo")]
+    public SupportInfo? SupportInfo { get; init; }
+        = null;
+
+    /// <summary>
     /// Gets tenant-specific local site definitions.
     /// </summary>
     [JsonPropertyName("localSites")]

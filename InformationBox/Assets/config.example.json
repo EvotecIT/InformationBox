@@ -58,6 +58,24 @@
       "zone": "Branch"
     }
   ],
+  "zone": {
+    "label": "Site",
+    "registryKey": "HKLM\\SOFTWARE\\Contoso\\Device",
+    "registryValue": "Site"
+  },
+  "infoRows": [
+    {
+      "label": "Device type",
+      "registryKey": "HKLM\\SOFTWARE\\Contoso\\Device",
+      "registryValue": "Shared",
+      "map": { "Yes": "Shared", "No": "Dedicated" },
+      "fallback": "Dedicated"
+    }
+  ],
+  "supportInfo": {
+    "title": "IT Service Desk",
+    "text": "Open Monday to Friday, 08:00 to 17:00.\nOutside these hours, call the emergency number."
+  },
   "localSites": [
     {
       "label": "Intranet",

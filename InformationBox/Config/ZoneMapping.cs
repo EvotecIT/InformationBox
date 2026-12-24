@@ -8,7 +8,7 @@ namespace InformationBox.Config;
 public sealed record ZoneMapping
 {
     /// <summary>
-    /// Gets the DNS suffix matched against the device domain.
+    /// Gets the DNS domain matched against the user's sign-in domain and the Windows domain. It also covers its subdomains.
     /// </summary>
     [JsonPropertyName("domain")]
     public string Domain { get; init; } = string.Empty;

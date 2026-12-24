@@ -87,14 +87,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ? userSettings.Theme
             : (ThemeManager.IsAutoMode ? "Auto" : ThemeManager.CurrentTheme);
         ProductName = config.Branding.ProductName;
-        CurrentZone = ResolveZone(config);
         Links = new ReadOnlyCollection<LinkEntry>(config.Links
             .Where(l => l.Visible && (config.FeatureFlags.ShowHelp || l.Section != LinkSection.Help))
             .OrderBy(l => l.Order)
-            .ToArray());
-        LocalSites = new ReadOnlyCollection<LocalSite>(config.LocalSites
-            .Where(s => s.Visible && (string.IsNullOrWhiteSpace(s.Zone) || s.Zone.Equals(CurrentZone, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(s => s.Order)
             .ToArray());
         Contacts = new ReadOnlyCollection<ContactEntry>(config.Contacts.ToArray());
         Fixes = new ReadOnlyCollection<FixAction>(FixRegistry.BuildFixes(config.Fixes)
@@ -157,9 +152,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string ProductName { get; }
 
     /// <summary>
-    /// Gets the resolved zone (from domain→zone mappings).
+    /// Gets the user's zone, or an empty string when it isn't known.
     /// </summary>
-    public string CurrentZone { get; }
+    public string CurrentZone { get; private set; } = string.Empty;
 
     /// <summary>
     /// Gets the line below the title: this computer and, when known, its site.
@@ -167,9 +162,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string HeaderSubtitle => HasZone ? $"{Environment.MachineName} · {CurrentZone}" : Environment.MachineName;
 
     /// <summary>
-    /// True when a zone mapping was found.
+    /// Gets whether the zone is known.
     /// </summary>
-    public bool HasZone => !string.Equals(CurrentZone, "Unknown", StringComparison.OrdinalIgnoreCase);
+    public bool HasZone => CurrentZone.Length > 0;
 
     /// <summary>
     /// Gets the ordered set of quick links displayed in the Links section.
@@ -179,7 +174,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets the filtered list of local site resources.
     /// </summary>
-    public IReadOnlyList<LocalSite> LocalSites { get; }
+    public IReadOnlyList<LocalSite> LocalSites { get; private set; } = Array.Empty<LocalSite>();
 
     /// <summary>
     /// Gets the contacts rendered in the contacts panel.
@@ -666,13 +661,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         InfoCard = new InfoCardViewModel(Environment.MachineName, context.TenantId, context.TenantName, context.JoinType, ConfigSource);
         OverviewRows = BuildOverview(context);
         NetworkRows = BuildNetwork(NetworkStatus);
-        StatusDeviceRows = BuildStatusDeviceRows(context);
+        UpdateCustomInfo();
         StatusNetworkRows = BuildStatusNetworkRows(NetworkStatus);
         ScheduleHealthRefresh();
         OnPropertyChanged(nameof(InfoCard));
         OnPropertyChanged(nameof(OverviewRows));
         OnPropertyChanged(nameof(NetworkRows));
-        OnPropertyChanged(nameof(StatusDeviceRows));
         OnPropertyChanged(nameof(StatusNetworkRows));
         OnPropertyChanged(nameof(PrimaryIpv4));
     }
@@ -729,6 +723,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         IdentityFromGraph = identity.IsGraphBacked;
         IdentityRows = BuildIdentity(identity);
         PrimaryUpn = identity.UserPrincipalName ?? identity.PrimaryEmail ?? Environment.UserName;
+        UpdateCustomInfo();
         OnPropertyChanged(nameof(IdentityFromGraph));
         OnPropertyChanged(nameof(IdentitySourceLabel));
         OnPropertyChanged(nameof(IdentitySourceCaption));
@@ -771,6 +766,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             StatusNetworkRows = BuildStatusNetworkRows(NetworkStatus);
             OnPropertyChanged(nameof(NetworkRows));
             OnPropertyChanged(nameof(StatusNetworkRows));
+            UpdateCustomInfo();
             ScheduleHealthRefresh(force: interactive);
 
             if (StatusLookup is { } lookup)
@@ -899,7 +895,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     internal bool HasConfigWarning { get; set; }
 
-    private static ReadOnlyCollection<InfoRow> BuildStatusDeviceRows(TenantContext ctx)
+    private ReadOnlyCollection<InfoRow> BuildStatusDeviceRows(TenantContext ctx)
     {
         var rows = new List<InfoRow>
         {
@@ -912,6 +908,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             rows.Add(new("Tenant", ctx.TenantName));
         }
+
+        rows.AddRange(_customRows);
 
         return new ReadOnlyCollection<InfoRow>(rows);
     }
@@ -1113,18 +1111,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         };
 
         return new ReadOnlyCollection<InfoRow>(rows);
-    }
-
-    private static string ResolveZone(AppConfig config)
-    {
-        var domain = Environment.GetEnvironmentVariable("USERDNSDOMAIN");
-        if (string.IsNullOrWhiteSpace(domain))
-        {
-            return "Unknown";
-        }
-
-        var match = config.Zones.FirstOrDefault(z => domain.Equals(z.Domain, StringComparison.OrdinalIgnoreCase));
-        return match?.Zone ?? "Unknown";
     }
 
     private static string GetCategoryDisplayName(FixCategory category) => category switch

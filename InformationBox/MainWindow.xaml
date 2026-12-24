@@ -766,6 +766,15 @@
                      IsSelected="{Binding IsSupportSelected, Mode=TwoWay}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
                     <StackPanel>
+                    <Border Style="{StaticResource CardBorder}" Margin="0 0 0 12"
+                            Visibility="{Binding HasSupportInfo, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SupportInfoTitle}" TextWrapping="Wrap" Style="{StaticResource SectionHeaderText}" />
+                            <TextBox Text="{Binding SupportInfoText, Mode=OneWay}"
+                                     AutomationProperties.Name="{Binding SupportInfoTitle}"
+                                     Style="{StaticResource SelectableText}" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource CardBorder}" Margin="0 0 0 12">
                         <StackPanel>
                             <TextBlock Text="Ask IT for help" Style="{StaticResource SectionHeaderText}" />
