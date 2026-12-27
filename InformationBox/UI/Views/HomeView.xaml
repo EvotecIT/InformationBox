@@ -1,0 +1,218 @@
+<UserControl x:Class="InformationBox.UI.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/InformationBox;component/UI/Styles.xaml" />
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0 10 2 0">
+        <StackPanel>
+            <!-- What needs attention -->
+            <Border Style="{StaticResource CardBorder}" Padding="14 10 14 4" BorderBrush="{DynamicResource WarningBorderBrush}"
+                    AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasAttention, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <DockPanel Margin="0 0 0 6">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ChipButtonStyle}" Margin="8 0 0 0"
+                                Content="Ask IT for help" Command="{Binding GetHelpCommand}" />
+                        <TextBlock Text="{Binding AttentionTitle}" Style="{StaticResource SectionHeaderText}"
+                                   VerticalAlignment="Center" Margin="0" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding AttentionRows}" Focusable="False" AutomationProperties.Name="Needs attention">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0 1 0 0" Padding="0 8">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Style="{StaticResource ProblemBadge}" VerticalAlignment="Top" Margin="0 0 10 0">
+                                            <TextBlock Style="{StaticResource ProblemSymbol}" />
+                                        </Border>
+                                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12 0 0 0"
+                                                    Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                                            <Button Style="{StaticResource PrimaryButtonStyle}" Margin="0"
+                                                    Content="{Binding Fix.Name}" ToolTip="{Binding Fix.Description}"
+                                                    Visibility="{Binding HasFix, Converter={StaticResource BoolToVisibility}}"
+                                                    Command="{Binding DataContext.FixIssueCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button x:Name="Settings" Style="{StaticResource ChipButtonStyle}" Margin="0"
+                                                    Content="{Binding Issue.SettingsText}"
+                                                    Visibility="{Binding Issue.HasSettings, Converter={StaticResource BoolToVisibility}}"
+                                                    Command="{Binding DataContext.OpenSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding Issue.SettingsUrl}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Issue.Title}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding Issue.Advice}" TextWrapping="Wrap" FontSize="12" Margin="0 1 0 0"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding HasFix}" Value="True">
+                                        <Setter TargetName="Settings" Property="Margin" Value="0 4 0 0" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Padding="14 9" Visibility="{Binding ShowNoIssues, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource GoodBadge}">
+                        <TextBlock Style="{StaticResource GoodSymbol}" />
+                    </Border>
+                    <TextBlock Text="Everything looks good on this computer" FontSize="13" FontWeight="SemiBold" Margin="10 0 0 0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorder}" Padding="14 10" Visibility="{Binding ShowChecking, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Checking this computer..." FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </Border>
+
+            <!-- The three things people look for most -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}" Margin="0 0 8 8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE8D7;" Style="{StaticResource IconText}" FontSize="20"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top" Margin="0 3 12 0" />
+                        <StackPanel>
+                            <TextBlock Text="Password" Style="{StaticResource CaptionText}" />
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding PasswordStatus.DaysLeftText}" FontSize="17" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Viewbox>
+                            <TextBlock Text="{Binding PasswordCaption}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding PasswordCaption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="0 0 8 8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE968;" Style="{StaticResource IconText}" FontSize="20"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top" Margin="0 3 12 0" />
+                        <StackPanel>
+                            <TextBlock Text="Network" Style="{StaticResource CaptionText}" />
+                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding NetworkStatus.ConnectionType}" FontSize="17" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Viewbox>
+                            <TextBlock Text="{Binding NetworkCaption}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding NetworkCaption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}" Margin="0 0 0 8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE774;" Style="{StaticResource IconText}" FontSize="20"
+                                   Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Top" Margin="0 3 12 0" />
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="IP address" Style="{StaticResource CaptionText}" />
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding PrimaryIpv4}" FontSize="17" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </Viewbox>
+                                <TextBlock Text="{Binding VpnCaption}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding VpnCaption}" />
+                            </StackPanel>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Content="&#xE8C8;" VerticalAlignment="Top"
+                                    Width="30" Height="30" Margin="4 -7 -6 0" FontSize="14"
+                                    ToolTip="Copy IP address" AutomationProperties.Name="Copy IP address"
+                                    IsEnabled="{Binding HasIpv4}"
+                                    Command="{Binding CopyTextCommand}" CommandParameter="{Binding PrimaryIpv4}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Content="&#xE8C8;" VerticalAlignment="Top"
+                                Width="30" Height="30" Margin="0 -6 -6 0" FontSize="14"
+                                ToolTip="Copy computer name" AutomationProperties.Name="Copy computer name"
+                                Command="{Binding CopyTextCommand}" CommandParameter="{Binding InfoCard.DeviceName}" />
+                        <TextBlock Text="This computer" Style="{StaticResource SectionHeaderText}" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding DeviceRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
+                                  ItemsPanel="{StaticResource RowColumns}" Focusable="False" />
+                </StackPanel>
+            </Border>
+
+            <!-- Details -->
+            <Expander Style="{StaticResource SectionExpander}" Tag="&#xE95E;" AutomationProperties.Name="Health checks"
+                      AutomationProperties.HelpText="{Binding HealthSummary}"
+                      Visibility="{Binding ShowHealth, Converter={StaticResource BoolToVisibility}}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Health checks" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding HealthSummary}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Expander.Header>
+                <ItemsControl ItemsSource="{Binding HealthRows}" ItemTemplate="{StaticResource CheckRowTemplate}"
+                              ItemsPanel="{StaticResource RowColumns}" Focusable="False" />
+            </Expander>
+
+            <Expander Style="{StaticResource SectionExpander}" Tag="&#xE77B;" AutomationProperties.Name="Account"
+                      AutomationProperties.HelpText="{Binding PrimaryUpn}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Account" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding PrimaryUpn}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel>
+                    <TextBlock Text="Your account details couldn't be read." Style="{StaticResource CaptionText}"
+                               Visibility="{Binding ShowIdentityUnavailable, Converter={StaticResource BoolToVisibility}}" />
+                    <ItemsControl ItemsSource="{Binding IdentityRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
+                                  ItemsPanel="{StaticResource RowColumns}" Focusable="False" />
+                    <DockPanel Margin="0 6 0 0">
+                        <Button DockPanel.Dock="Left" Style="{StaticResource ChipButtonStyle}" Content="Copy sign-in name"
+                                Command="{Binding CopyTextCommand}" CommandParameter="{Binding PrimaryUpn}" />
+                        <TextBlock Style="{StaticResource CaptionText}" VerticalAlignment="Center">
+                            <Run Text="{Binding IdentitySourceLabel, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding IdentitySourceCaption, Mode=OneWay}" /><Run Text="." />
+                        </TextBlock>
+                    </DockPanel>
+                </StackPanel>
+            </Expander>
+
+            <Expander Style="{StaticResource SectionExpander}" Tag="&#xE968;" AutomationProperties.Name="Network"
+                      AutomationProperties.HelpText="{Binding NetworkSummary}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Network" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding NetworkSummary}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding NetworkRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
+                                  ItemsPanel="{StaticResource RowColumns}" Focusable="False" />
+                    <WrapPanel Margin="0 6 0 0">
+                        <Button Style="{StaticResource ChipButtonStyle}" Content="Network settings"
+                                Command="{Binding OpenSettingsCommand}" CommandParameter="ms-settings:network-status" />
+                        <Button Style="{StaticResource ChipButtonStyle}" Content="VPN settings"
+                                Command="{Binding OpenSettingsCommand}" CommandParameter="ms-settings:network-vpn" />
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+
+            <Expander Style="{StaticResource SectionExpander}" Tag="&#xE946;" AutomationProperties.Name="Device and app"
+                      AutomationProperties.HelpText="{Binding DeviceSummary}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Device and app" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding DeviceSummary}" Style="{StaticResource CaptionText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Expander.Header>
+                <ItemsControl ItemsSource="{Binding OverviewRows}" ItemTemplate="{StaticResource InfoRowTemplate}"
+                              ItemsPanel="{StaticResource RowColumns}" Focusable="False" />
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

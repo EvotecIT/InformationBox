@@ -10,7 +10,7 @@ namespace InformationBox.Services;
 /// <summary>
 /// Result from executing a troubleshooting command.
 /// PURPOSE:
-///   Executes PowerShell commands for the Troubleshoot tab and captures output
+///   Executes PowerShell commands for the Fix tab and captures output
 ///   in real-time for display in the application UI.
 ///
 /// EXECUTION MODES:
@@ -86,7 +86,7 @@ public sealed record CommandResult(
     TimeSpan Duration);
 
 /// <summary>
-/// Executes PowerShell commands and captures output for the Troubleshoot tab.
+/// Executes PowerShell commands and captures output for the Fix tab.
 /// </summary>
 /// <remarks>
 /// <para><b>Security:</b></para>

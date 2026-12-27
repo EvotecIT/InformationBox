@@ -132,13 +132,13 @@ public sealed class TrayIconService : IDisposable
         return menu;
     }
 
-    // Notifications are about the password and problems, which are both on the Status tab.
+    // Notifications are about the password and problems, which are both on the Home tab.
     private void OnNotificationClicked(object? sender, EventArgs e)
     {
         if (_disposed) return;
         Application.Current.Dispatcher.Invoke(() =>
         {
-            if (_mainWindow.DataContext is UI.ViewModels.MainViewModel vm) vm.IsStatusSelected = true;
+            if (_mainWindow.DataContext is UI.ViewModels.MainViewModel vm) vm.IsHomeSelected = true;
         });
         ShowWindow();
     }

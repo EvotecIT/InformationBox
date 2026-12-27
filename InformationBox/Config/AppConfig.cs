@@ -46,7 +46,7 @@ public sealed record AppConfig
     public InfoField Zone { get; init; } = new();
 
     /// <summary>
-    /// Gets the organization's own rows for the Status tab.
+    /// Gets the organization's own rows for the Home tab.
     /// </summary>
     [JsonPropertyName("infoRows")]
     public IReadOnlyList<InfoField> InfoRows { get; init; } = Array.Empty<InfoField>();

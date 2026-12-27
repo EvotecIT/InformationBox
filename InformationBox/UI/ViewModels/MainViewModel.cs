@@ -39,30 +39,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _identityFromCache;
     private TenantContext? _currentTenant;
 
-    private CancellationTokenSource? _healthRefreshCancellation;
-    private Task? _healthRefreshTask;
-    private int _healthRefreshSequence;
-    private IReadOnlyList<InfoRow>? _healthRowsCache;
-    private DateTimeOffset? _healthRowsCacheAtUtc;
-    private HealthNetworkCacheKey? _healthRowsCacheNetworkKey;
     private bool _disposed;
-
-    // Troubleshoot tab state
-    private FixAction? _selectedFix;
-    private bool _isFixRunning;
-    private bool _isElevatedFixRunning;
-    private string _fixOutput = string.Empty;
-    private bool _fixSuccess;
-    private CancellationTokenSource? _fixCancellation;
-    private string _fixSearchText = string.Empty;
-    private bool _fixFailed;
-    private readonly bool _isProcessElevated;
-
-    private readonly record struct HealthNetworkCacheKey(
-        string ConnectionType,
-        string? AdapterName,
-        string? Ipv4Address,
-        bool IsVpn);
 
     /// <summary>
     /// Initializes the view model using the provided configuration and source metadata.
@@ -111,7 +88,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OpenSettingsCommand = new RelayCommand<string>(OpenUrl);
         RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(interactive: true), () => !IsRefreshing);
 
-        // Troubleshoot commands
+        // Fix tab
         RunSelectedFixCommand = new AsyncRelayCommand(RunSelectedFixAsync, () => CanRunFix);
         CancelFixCommand = new RelayCommand(CancelFix, () => IsFixRunning && !_isElevatedFixRunning);
         ToggleFixCommand = new RelayCommand(ToggleFix, () => (CanRunFix || IsFixRunning) && !_isElevatedFixRunning);
@@ -122,14 +99,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         EmailHelpCommand = new RelayCommand(EmailHelp);
         CopyHelpCommand = new RelayCommand(CopyHelp);
 
-        // Build grouped fixes for the troubleshoot tab
         FixesView = CreateFixesView();
         OverviewRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         IdentityRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         NetworkRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         HealthRows = HealthCheckBuilder.BuildPlaceholder(_currentTenant, config.Health);
-        StatusDeviceRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
-        StatusNetworkRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
+        DeviceRows = new ReadOnlyCollection<InfoRow>(Array.Empty<InfoRow>());
         UpdateIdentity(UserIdentity.FromEnvironment());
         PrimaryUpn = IdentityRows.FirstOrDefault(r => r.Label == "UPN")?.Value ?? Environment.UserName;
 
@@ -159,7 +134,17 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>
     /// Gets the line below the title: this computer and, when known, its site.
     /// </summary>
-    public string HeaderSubtitle => HasZone ? $"{Environment.MachineName} · {CurrentZone}" : Environment.MachineName;
+    public string HeaderSubtitle => HasZone ? $"{InfoCard.DeviceName} · {CurrentZone}" : InfoCard.DeviceName;
+
+    /// <summary>
+    /// Gets how this computer is managed, as the end of <see cref="HeaderSubtitle"/>.
+    /// </summary>
+    public string HeaderJoinType => InfoCard.ShowJoinType ? $" · {InfoCard.JoinTypeLabel}" : string.Empty;
+
+    /// <summary>
+    /// Gets the title in the window: the organization, or the product when no organization manages this computer.
+    /// </summary>
+    public string HeaderTitle => string.IsNullOrWhiteSpace(InfoCard.TenantName) ? ProductName : InfoCard.TenantName;
 
     /// <summary>
     /// Gets whether the zone is known.
@@ -254,7 +239,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public PasswordStatusViewModel PasswordStatus { get; private set; }
 
     /// <summary>
-    /// Gets the OTP mini view-model for the OTP tab.
+    /// Gets the OTP mini view-model for the Codes tab.
     /// </summary>
     public OtpMiniViewModel? OtpViewModel { get; }
 
@@ -264,17 +249,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool ShowOtpTab => OtpViewModel is not null;
 
     /// <summary>
-    /// Gets the condensed device rows shown on the Status tab.
+    /// Gets the main device details.
     /// </summary>
-    public IReadOnlyList<InfoRow> StatusDeviceRows { get; private set; }
+    public IReadOnlyList<InfoRow> DeviceRows { get; private set; }
 
     /// <summary>
-    /// Gets the condensed network rows shown on the Status tab.
-    /// </summary>
-    public IReadOnlyList<InfoRow> StatusNetworkRows { get; private set; }
-
-    /// <summary>
-    /// Gets the rows shown in the device overview card.
+    /// Gets the device and application details that are rarely needed.
     /// </summary>
     public IReadOnlyList<InfoRow> OverviewRows { get; private set; }
 
@@ -289,7 +269,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<InfoRow> NetworkRows { get; private set; }
 
     /// <summary>
-    /// Gets summarized health checks for the Status tab.
+    /// Gets the result of every health check.
     /// </summary>
     public IReadOnlyList<InfoRow> HealthRows { get; private set; }
 
@@ -305,6 +285,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(PrimaryIpv4));
             OnPropertyChanged(nameof(HasIpv4));
+            OnPropertyChanged(nameof(NetworkCaption));
+            OnPropertyChanged(nameof(VpnCaption));
+            OnPropertyChanged(nameof(NetworkSummary));
         }
     }
 
@@ -339,6 +322,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _lastUpdated = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(LastUpdatedText));
+            OnPropertyChanged(nameof(StatusLine));
         }
     }
 
@@ -346,7 +330,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// Gets a human-readable string for when data was last updated.
     /// </summary>
     public string LastUpdatedText =>
-        _lastUpdated is { } at ? $"{(_isUsingCachedData ? "Last known, from" : "Updated")} {at.ToLocalTime():g}" : string.Empty;
+        _lastUpdated is { } at ? DescribeUpdate(at.ToLocalTime(), DateTime.Now) : string.Empty;
+
+    private string DescribeUpdate(DateTime at, DateTime now) =>
+        $"{(_isUsingCachedData ? "Last known, from" : "Updated")} {(at.Date == now.Date ? at.ToString("t") : at.ToString("g"))}";
 
     /// <summary>
     /// Gets whether the current data is from cache (offline mode).
@@ -359,6 +346,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _isUsingCachedData = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(LastUpdatedText));
+            OnPropertyChanged(nameof(StatusLine));
         }
     }
 
@@ -375,12 +363,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         : "From this Windows session";
 
     /// <summary>
-    /// Gets a value indicating whether the Health tab should be displayed.
-    /// </summary>
-    public bool ShowHealthTab => Config.FeatureFlags.ShowHealth;
-
-    /// <summary>
-    /// Shows a banner when password data is unavailable.
+    /// Gets whether to say that the password status is unavailable.
     /// </summary>
     public bool ShowPasswordUnavailable =>
         _passwordChecked && !PasswordStatus.IsValid && _currentTenant is { } tenant &&
@@ -397,7 +380,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool HasPasswordChangeUrl => UrlLauncher.IsAllowedDestination(Config.PasswordPolicy.ChangeUrl ?? string.Empty);
 
     /// <summary>
-    /// Shows a banner when identity rows are empty.
+    /// Gets whether to say that no account details are available.
     /// </summary>
     public bool ShowIdentityUnavailable => IdentityRows.Count == 0;
 
@@ -415,206 +398,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// Gets a value indicating whether contacts should be displayed.
     /// </summary>
     public bool HasContacts => Config.FeatureFlags.ShowContacts && Contacts.Count > 0;
-
-    /// <summary>
-    /// Gets a value indicating whether the troubleshoot tab should be rendered.
-    /// </summary>
-    public bool ShowTroubleshootTab => Fixes.Count > 0;
-
-    /// <summary>
-    /// Gets or sets the search text for filtering troubleshoot actions.
-    /// </summary>
-    public string FixSearchText
-    {
-        get => _fixSearchText;
-        set
-        {
-            if (_fixSearchText != value)
-            {
-                _fixSearchText = value;
-                OnPropertyChanged();
-                FixesView.Refresh();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets the actions grouped by category and filtered by <see cref="FixSearchText"/>.
-    /// </summary>
-    public ICollectionView FixesView { get; }
-
-    private ICollectionView CreateFixesView()
-    {
-        var view = new ListCollectionView(Fixes.OrderBy(f => f.Category).ThenBy(f => f.Order).ToList());
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(FixAction.Category), new CategoryNameConverter()));
-        view.Filter = item => item is FixAction fix && (string.IsNullOrWhiteSpace(_fixSearchText) ||
-            fix.Name.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase) ||
-            fix.Description?.Contains(_fixSearchText, StringComparison.OrdinalIgnoreCase) == true);
-        return view;
-    }
-
-    private sealed class CategoryNameConverter : IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-            value is FixCategory category ? GetCategoryDisplayName(category) : string.Empty;
-
-        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-            throw new NotSupportedException();
-    }
-
-    /// <summary>
-    /// Gets or sets the currently selected fix action.
-    /// </summary>
-    public FixAction? SelectedFix
-    {
-        get => _selectedFix;
-        set
-        {
-            if (_selectedFix != value)
-            {
-                _selectedFix = value;
-                if (!IsFixRunning)
-                {
-                    ClearOutput();
-                }
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(HasSelectedFix));
-                OnPropertyChanged(nameof(HasNoSelectedFix));
-                OnPropertyChanged(nameof(SelectedFixAdminText));
-                OnPropertyChanged(nameof(CanRunFix));
-                OnPropertyChanged(nameof(ShowFixAdminIcon));
-                CommandManager.InvalidateRequerySuggested();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets whether a fix is currently selected.
-    /// </summary>
-    public bool HasSelectedFix => _selectedFix != null;
-
-    /// <summary>
-    /// Gets whether the hint to select an action is shown.
-    /// </summary>
-    public bool HasNoSelectedFix => _selectedFix == null;
-
-    /// <summary>
-    /// Gets whether another action can be selected. The list is locked while one is running,
-    /// so the output always belongs to the action shown above it.
-    /// </summary>
-    public bool IsFixIdle => !_isFixRunning;
-
-    /// <summary>
-    /// Gets text indicating if the selected fix requires admin.
-    /// </summary>
-    public string SelectedFixAdminText => _selectedFix?.RequiresAdmin != true
-        ? string.Empty
-        : IsBlockedByElevation(_selectedFix)
-            ? "Requires administrator rights, which aren't available here. Contact IT support."
-            : "Requires administrator";
-
-    private bool IsBlockedByElevation(FixAction fix) =>
-        fix.RequiresAdmin && !_isProcessElevated && !Config.Security.AllowElevation;
-
-    /// <summary>
-    /// Gets whether a fix is currently running.
-    /// </summary>
-    public bool IsFixRunning
-    {
-        get => _isFixRunning;
-        private set
-        {
-            if (_isFixRunning != value)
-            {
-                _isFixRunning = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(IsFixIdle));
-                OnPropertyChanged(nameof(CanRunFix));
-                OnPropertyChanged(nameof(FixButtonText));
-                OnPropertyChanged(nameof(ShowFixAdminIcon));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets whether a fix can be run (selected and not running).
-    /// </summary>
-    public bool CanRunFix => _selectedFix != null && !_isFixRunning && !IsBlockedByElevation(_selectedFix);
-
-    /// <summary>
-    /// Gets the output from the last/current fix execution.
-    /// </summary>
-    public string FixOutput
-    {
-        get => _fixOutput;
-        private set
-        {
-            _fixOutput = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasFixOutput));
-        }
-    }
-
-    /// <summary>
-    /// Gets whether there is any fix output to display.
-    /// </summary>
-    public bool HasFixOutput => !string.IsNullOrWhiteSpace(_fixOutput);
-
-    /// <summary>
-    /// Gets a value indicating whether the last fix failed or was cancelled.
-    /// </summary>
-    public bool FixFailed
-    {
-        get => _fixFailed;
-        private set
-        {
-            _fixFailed = value;
-            OnPropertyChanged();
-        }
-    }
-
-    /// <summary>
-    /// Gets whether the last fix execution was successful.
-    /// </summary>
-    public bool FixSuccess
-    {
-        get => _fixSuccess;
-        private set
-        {
-            _fixSuccess = value;
-            OnPropertyChanged();
-        }
-    }
-
-    /// <summary>
-    /// Command to run the currently selected fix.
-    /// </summary>
-    public ICommand RunSelectedFixCommand { get; }
-
-    /// <summary>
-    /// Command to cancel a running fix.
-    /// </summary>
-    public ICommand CancelFixCommand { get; }
-
-    /// <summary>
-    /// Command to toggle between run and cancel (single button).
-    /// </summary>
-    public ICommand ToggleFixCommand { get; }
-
-    /// <summary>
-    /// Gets the text for the toggle fix button based on current state.
-    /// </summary>
-    public string FixButtonText => IsFixRunning ? (_isElevatedFixRunning ? "Running" : "Cancel") : "Run";
-
-    /// <summary>
-    /// Gets whether to show the admin shield icon (only when not running and action requires admin).
-    /// </summary>
-    public bool ShowFixAdminIcon => !IsFixRunning && (_selectedFix?.RequiresAdmin ?? false);
-
-    /// <summary>
-    /// Command to clear the output panel.
-    /// </summary>
-    public ICommand ClearOutputCommand { get; }
 
     /// <summary>
     /// Gets the list of available themes.
@@ -667,12 +450,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OverviewRows = BuildOverview(context);
         NetworkRows = BuildNetwork(NetworkStatus);
         UpdateCustomInfo();
-        StatusNetworkRows = BuildStatusNetworkRows(NetworkStatus);
         ScheduleHealthRefresh();
         OnPropertyChanged(nameof(InfoCard));
+        OnPropertyChanged(nameof(HeaderTitle));
+        OnPropertyChanged(nameof(HeaderJoinType));
+        OnPropertyChanged(nameof(DeviceSummary));
         OnPropertyChanged(nameof(OverviewRows));
         OnPropertyChanged(nameof(NetworkRows));
-        OnPropertyChanged(nameof(StatusNetworkRows));
         OnPropertyChanged(nameof(PrimaryIpv4));
     }
 
@@ -685,8 +469,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         PasswordStatus = new PasswordStatusViewModel(status, Config.PasswordPolicy.NotifyDays, DateTimeOffset.UtcNow);
         OnPropertyChanged(nameof(PasswordStatus));
         OnPropertyChanged(nameof(PasswordCaption));
-        OnPropertyChanged(nameof(ShowPasswordUnavailable));
-        OnPropertyChanged(nameof(ShowNoIssues));
+        UpdateAttention();
         OnPropertyChanged(nameof(HelpReport));
     }
 
@@ -768,9 +551,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             NetworkStatus = await Task.Run(NetworkInfoProvider.GetCurrentStatus);
             NetworkRows = BuildNetwork(NetworkStatus);
-            StatusNetworkRows = BuildStatusNetworkRows(NetworkStatus);
             OnPropertyChanged(nameof(NetworkRows));
-            OnPropertyChanged(nameof(StatusNetworkRows));
             UpdateCustomInfo();
             ScheduleHealthRefresh(force: interactive);
 
@@ -849,9 +630,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         UrlLauncher.Open(url);
     }
 
-    private static void CopyToClipboard(string? text)
+    private void CopyToClipboard(string? text)
     {
-        if (!string.IsNullOrWhiteSpace(text)) TryCopy(text);
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            _ = ShowNoticeAsync(TryCopy(text) ? "Copied" : "Couldn't copy. Try again.");
+        }
     }
 
     private static bool TryCopy(string text)
@@ -872,11 +656,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var rows = new List<InfoRow>
         {
-            new("Machine", Environment.MachineName),
-            new("User", Environment.UserName),
-            new("Domain", Environment.UserDomainName),
             new("Join state", InfoCardViewModel.DescribeJoinType(ctx.JoinType)),
-            new("Tenant", ctx.TenantName ?? "Unknown"),
             new("Tenant ID", ctx.TenantId ?? "Unknown"),
             new("App version", AppVersion),
             new("Configuration", DescribeConfigSource())
@@ -915,11 +695,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     internal int ConfigProblemCount { get; set; }
 
-    private ReadOnlyCollection<InfoRow> BuildStatusDeviceRows(TenantContext ctx)
+    private ReadOnlyCollection<InfoRow> BuildDeviceRows(TenantContext ctx)
     {
         var rows = new List<InfoRow>
         {
-            new("Machine", Environment.MachineName),
+            new("Computer", Environment.MachineName),
             new("User", Environment.UserName),
             new("Domain", Environment.UserDomainName)
         };
@@ -930,22 +710,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         rows.AddRange(_customRows);
-
-        return new ReadOnlyCollection<InfoRow>(rows);
-    }
-
-    private static ReadOnlyCollection<InfoRow> BuildStatusNetworkRows(NetworkStatus network)
-    {
-        var rows = new List<InfoRow>
-        {
-            new("Connection", network.ConnectionType),
-            new("IPv4", network.Ipv4Address ?? "None"),
-            new("VPN", network.IsVpn ? "Connected" : "Not connected")
-        };
-        if (network.ConnectionType == "Wi-Fi")
-        {
-            rows.Insert(1, new("Wi-Fi name", network.Ssid ?? "Unknown"));
-        }
 
         return new ReadOnlyCollection<InfoRow>(rows);
     }
@@ -968,120 +732,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>
-    /// Schedules a background refresh of <see cref="HealthRows"/>.
-    /// </summary>
-    /// <remarks>
-    /// Uses a monotonic sequence number (<see cref="_healthRefreshSequence"/>) so that when multiple refreshes are triggered
-    /// (e.g., rapid clicks), only the latest result is applied to the UI and earlier work is ignored.
-    /// </remarks>
-    private void ScheduleHealthRefresh(bool force = false)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var networkKey = GetHealthNetworkCacheKey(NetworkStatus);
-        var cacheDurationSeconds = Math.Max(0, Config.Health.CacheSeconds);
-        var cacheDuration = TimeSpan.FromSeconds(cacheDurationSeconds);
-        var canUseCache = cacheDuration > TimeSpan.Zero;
-
-        if (!force &&
-            canUseCache &&
-            _healthRowsCache != null &&
-            _healthRowsCacheAtUtc.HasValue &&
-            now - _healthRowsCacheAtUtc.Value < cacheDuration &&
-            _healthRowsCacheNetworkKey.HasValue &&
-            _healthRowsCacheNetworkKey.Value.Equals(networkKey))
-        {
-            RunOnUiThread(() =>
-            {
-                HealthRows = HealthCheckBuilder.WithJoinState(_healthRowsCache, _currentTenant);
-                OnPropertyChanged(nameof(HealthRows));
-            });
-            return;
-        }
-
-        if (!force && _healthRefreshTask is { IsCompleted: false })
-        {
-            RunOnUiThread(() =>
-            {
-                HealthRows = HealthCheckBuilder.WithJoinState(HealthRows, _currentTenant);
-                OnPropertyChanged(nameof(HealthRows));
-            });
-            return;
-        }
-
-        RunOnUiThread(() =>
-        {
-            HealthRows = HealthCheckBuilder.BuildPlaceholder(_currentTenant, Config.Health);
-            OnPropertyChanged(nameof(HealthRows));
-        });
-
-        if (_disposed)
-        {
-            return;
-        }
-
-        _healthRefreshCancellation?.Cancel();
-        _healthRefreshCancellation?.Dispose();
-        _healthRefreshCancellation = new CancellationTokenSource();
-
-        var cancellationToken = _healthRefreshCancellation.Token;
-        var refreshId = Interlocked.Increment(ref _healthRefreshSequence);
-        var tenantSnapshot = _currentTenant;
-        var networkSnapshot = NetworkStatus;
-        var systemDirectory = Environment.SystemDirectory;
-        var cacheKeySnapshot = networkKey;
-        var healthOptions = Config.Health;
-
-        _healthRefreshTask = Task.Run(async () =>
-        {
-            IReadOnlyList<InfoRow>? rows;
-            var completed = true;
-            try
-            {
-                rows = await HealthCheckBuilder.BuildAsync(
-                        networkSnapshot,
-                        tenantSnapshot,
-                        systemDirectory,
-                        healthOptions,
-                        pingAsync: null,
-                        driveInfoFactory: null,
-                        readWindowsUpdateLastSuccessTime: null,
-                        cancellationToken: cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("Health checks failed", ex);
-                completed = false;
-                rows = HealthCheckBuilder.BuildPlaceholder(tenantSnapshot, healthOptions)
-                    .Select(r => r with { Value = "Unknown" })
-                    .ToList()
-                    .AsReadOnly();
-            }
-
-            var builtAt = DateTimeOffset.UtcNow;
-            RunOnUiThread(() =>
-            {
-                if (_disposed || cancellationToken.IsCancellationRequested || refreshId != _healthRefreshSequence)
-                {
-                    return;
-                }
-
-                _healthRowsCache = rows;
-                _healthRowsCacheAtUtc = builtAt;
-                _healthRowsCacheNetworkKey = cacheKeySnapshot;
-
-                HealthRows = HealthCheckBuilder.WithJoinState(rows, _currentTenant);
-                OnPropertyChanged(nameof(HealthRows));
-                ApplyIssues(rows, completed);
-            });
-        });
-    }
-
-    /// <summary>
     /// Runs an action on the UI thread without blocking the caller thread.
     /// </summary>
     private void RunOnUiThread(Action action)
@@ -1094,9 +744,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _uiContext.Post(_ => action(), null);
     }
-
-    private static HealthNetworkCacheKey GetHealthNetworkCacheKey(NetworkStatus network)
-        => new(network.ConnectionType ?? string.Empty, network.AdapterName, network.Ipv4Address, network.IsVpn);
 
     private static ReadOnlyCollection<InfoRow> BuildIdentity(UserIdentity identity)
     {
@@ -1131,169 +778,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         };
 
         return new ReadOnlyCollection<InfoRow>(rows);
-    }
-
-    private static string GetCategoryDisplayName(FixCategory category) => category switch
-    {
-        FixCategory.OneDrive => "OneDrive",
-        FixCategory.Teams => "Microsoft Teams",
-        FixCategory.Browser => "Browser",
-        FixCategory.Office => "Microsoft Office",
-        FixCategory.Network => "Network",
-        FixCategory.Printing => "Printing",
-        FixCategory.Windows => "Windows",
-        FixCategory.Support => "Support & Logs",
-        FixCategory.Custom => "Other",
-        _ => category.ToString()
-    };
-
-    private async Task RunSelectedFixAsync()
-    {
-        if (_selectedFix == null || !CanRunFix)
-            return;
-
-        var action = _selectedFix;
-
-        // Show confirmation if needed
-        if (!string.IsNullOrWhiteSpace(action.ConfirmText))
-        {
-            var confirmMessage = action.RequiresAdmin
-                ? $"This action requires administrator privileges.\n\n{action.ConfirmText}"
-                : action.ConfirmText;
-
-            var icon = action.RequiresAdmin ? MessageBoxImage.Warning : MessageBoxImage.Question;
-            var result = MessageBox.Show(confirmMessage, action.Name, MessageBoxButton.OKCancel, icon);
-            if (result != MessageBoxResult.OK)
-            {
-                return;
-            }
-        }
-
-        _isElevatedFixRunning = action.RequiresAdmin && !_isProcessElevated;
-        IsFixRunning = true;
-        CommandManager.InvalidateRequerySuggested();
-        FixOutput = $"Running: {action.Name}...\n\n";
-        FixSuccess = false;
-        FixFailed = false;
-
-        _fixCancellation = new CancellationTokenSource();
-        var cancellation = _fixCancellation.Token;
-
-        try
-        {
-            // Replace placeholders
-            var command = FixCommandTemplate.Expand(action.Command, Config.Branding);
-
-            CommandResult result;
-
-            if (_isElevatedFixRunning)
-            {
-                FixOutput += "[Elevated] Requesting administrator privileges. Output appears in the PowerShell window. Press Enter there after completion, or close the window to stop the action.\n";
-                result = await CommandRunner.RunAsAdminAsync(command).ConfigureAwait(false);
-            }
-            else
-            {
-                result = await CommandRunner.RunAsync(
-                    command,
-                    line => RunOnUiThread(() => FixOutput += line + "\n"),
-                    _fixCancellation.Token,
-                    action.Id is "sfc-scan" or "dism-repair" ? TimeSpan.FromMinutes(60) : null).ConfigureAwait(false);
-            }
-
-            var outcome = DescribeOutcome(result, cancellation.IsCancellationRequested);
-            RunOnUiThread(() =>
-            {
-                RecordFix(action.Name, outcome);
-                FixSuccess = result.Success;
-                FixFailed = !result.Success;
-
-                var output = new StringBuilder();
-                output.AppendLine($"\n{new string('─', 50)}");
-                output.AppendLine($"Status: {(result.Success ? "Success" : "Failed")}");
-                output.AppendLine($"Exit code: {result.ExitCode}");
-                output.AppendLine($"Duration: {result.Duration.TotalSeconds:F1}s");
-
-                if (!string.IsNullOrWhiteSpace(result.Output) && !WasStreamed(result.Output))
-                {
-                    output.AppendLine($"\nOutput:\n{result.Output}");
-                }
-
-                if (!string.IsNullOrWhiteSpace(result.Error) && !WasStreamed(result.Error))
-                {
-                    output.AppendLine($"\nError:\n{result.Error}");
-                }
-
-                FixOutput += output.ToString();
-                ScheduleHealthRefresh(force: true); // Shows whether the problem is gone.
-            });
-
-            Logger.Info($"Fix '{action.Name}' completed: success={result.Success}, exitCode={result.ExitCode}");
-        }
-        catch (Exception ex)
-        {
-            RunOnUiThread(() =>
-            {
-                RecordFix(action.Name, "failed");
-                FixOutput += $"\n\nException: {ex.Message}";
-                FixSuccess = false;
-                FixFailed = true;
-            });
-            Logger.Error($"Fix '{action.Name}' failed", ex);
-        }
-        finally
-        {
-            RunOnUiThread(() =>
-            {
-                _isElevatedFixRunning = false;
-                IsFixRunning = false;
-                CommandManager.InvalidateRequerySuggested();
-            });
-            _fixCancellation?.Dispose();
-            _fixCancellation = null;
-        }
-    }
-
-    // Streamed lines end differently from the collected output.
-    private bool WasStreamed(string text) =>
-        _fixOutput.ReplaceLineEndings("\n").Contains(text.ReplaceLineEndings("\n").Trim(), StringComparison.Ordinal);
-
-    private void CancelFix()
-    {
-        if (!_isElevatedFixRunning && _fixCancellation != null && !_fixCancellation.IsCancellationRequested)
-        {
-            _fixCancellation.Cancel();
-            FixOutput += "\n\nCancelling...";
-        }
-    }
-
-    private void ToggleFix()
-    {
-        if (IsFixRunning)
-        {
-            CancelFix();
-        }
-        else if (SelectedFix != null)
-        {
-            // Fire and forget with fault logging to avoid unobserved exceptions
-            SafeFireAndForget(RunSelectedFixAsync());
-        }
-    }
-
-    private void ClearOutput()
-    {
-        FixOutput = string.Empty;
-        FixSuccess = false;
-        FixFailed = false;
-    }
-
-    // Captures background task faults to log instead of crashing on unobserved exceptions.
-    private static void SafeFireAndForget(Task task)
-    {
-        task.ContinueWith(
-            t => Logger.Error("Background fix execution failed", t.Exception),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
     }
 
     /// <summary>

@@ -41,7 +41,7 @@
           ]
         },
         "showHealth": {
-          "description": "Whether the Health tab is shown.",
+          "description": "Whether health checks and the problems they find are shown.",
           "type": [
             "boolean",
             "null"
@@ -255,7 +255,7 @@
       }
     },
     "infoRows": {
-      "description": "The organization's own rows for the Status tab.",
+      "description": "The organization's own rows for the Home tab.",
       "type": [
         "array",
         "null"
@@ -670,7 +670,7 @@
           ]
         },
         "denseMode": {
-          "description": "Enables tighter spacing and slightly smaller text.",
+          "description": "Uses the normal size. Turn off to make everything 10% larger.",
           "type": [
             "boolean",
             "null"
@@ -842,7 +842,7 @@
                 ]
               },
               "showHealth": {
-                "description": "Whether the Health tab is shown.",
+                "description": "Whether health checks and the problems they find are shown.",
                 "type": [
                   "boolean",
                   "null"
@@ -1034,7 +1034,7 @@
             }
           },
           "infoRows": {
-            "description": "The tenant's own rows for the Status tab.",
+            "description": "The tenant's own rows for the Home tab.",
             "type": [
               "array",
               "null"
@@ -1273,7 +1273,7 @@
                 ]
               },
               "denseMode": {
-                "description": "Enables tighter spacing and slightly smaller text.",
+                "description": "Uses the normal size. Turn off to make everything 10% larger.",
                 "type": [
                   "boolean",
                   "null"

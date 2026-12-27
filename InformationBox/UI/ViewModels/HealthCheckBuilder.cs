@@ -27,6 +27,7 @@ public static class HealthCheckBuilder
     /// <summary>Row label for a pending restart.</summary>
     public const string RestartPendingLabel = "Restart pending";
 
+    internal const string Checking = "Checking...";
     private const string Unreachable = "Unreachable";
 
     /// <summary>Row label for the OneDrive client.</summary>
@@ -40,13 +41,11 @@ public static class HealthCheckBuilder
     /// </summary>
     public static IReadOnlyList<InfoRow> BuildPlaceholder(TenantContext? tenant, HealthOptions? options = null)
     {
-        const string checking = "Checking...";
-
         var rows = new List<InfoRow>
         {
-            new(ConnectionLabel, checking),
-            new(VpnLabel, checking),
-            new(UptimeLabel, checking)
+            new(ConnectionLabel, Checking),
+            new(VpnLabel, Checking),
+            new(UptimeLabel, Checking)
         };
 
         if (options is not null)
@@ -59,14 +58,14 @@ public static class HealthCheckBuilder
                 }
 
                 var name = string.IsNullOrWhiteSpace(target.Name) ? target.Target : target.Name;
-                rows.Add(new InfoRow(name, checking));
+                rows.Add(new InfoRow(name, Checking));
             }
         }
 
-        rows.Add(new InfoRow(DiskSpaceLabel, checking));
-        rows.Add(new InfoRow(WindowsUpdateLabel, checking));
-        rows.Add(new InfoRow(RestartPendingLabel, checking));
-        rows.Add(new InfoRow(IntuneEnrolledLabel, checking));
+        rows.Add(new InfoRow(DiskSpaceLabel, Checking));
+        rows.Add(new InfoRow(WindowsUpdateLabel, Checking));
+        rows.Add(new InfoRow(RestartPendingLabel, Checking));
+        rows.Add(new InfoRow(IntuneEnrolledLabel, Checking));
 
         return WithJoinState(rows.AsReadOnly(), tenant);
     }
@@ -116,7 +115,7 @@ public static class HealthCheckBuilder
 
         var rows = new List<InfoRow>
         {
-            new(ConnectionLabel, connectionType, FindConnectionIssue(network, internetMissing)),
+            BuildConnectionRow(connectionType, FindConnectionIssue(network, internetMissing)),
             new(VpnLabel, network.IsVpn ? "Connected" : "Not connected"),
             BuildUptimeRow(TimeSpan.FromMilliseconds(Environment.TickCount64), restart.Issue is not null)
         };
@@ -133,6 +132,9 @@ public static class HealthCheckBuilder
 
         return WithJoinState(rows.AsReadOnly(), tenant);
     }
+
+    private static InfoRow BuildConnectionRow(string connectionType, HealthIssue? issue) =>
+        new(ConnectionLabel, connectionType, issue, IsGood: issue is null && connectionType != "Unknown");
 
     private static async Task<IReadOnlyList<InfoRow>> BuildPingRowsAsync(
         HealthOptions options,
@@ -173,7 +175,7 @@ public static class HealthCheckBuilder
                 ms = null;
             }
 
-            rows.Add(new InfoRow(name, ms.HasValue ? $"OK ({ms.Value} ms)" : Unreachable));
+            rows.Add(new InfoRow(name, ms.HasValue ? $"OK ({ms.Value} ms)" : Unreachable, IsGood: ms.HasValue));
         }
 
         return rows;
@@ -218,7 +220,8 @@ public static class HealthCheckBuilder
                     $"This computer is almost full: {free:0} GB left.",
                     "Remove files or apps you no longer need. Updates and apps can fail when the disk is full.",
                     "clear-temp-files", "Open storage settings", "ms-settings:storagesense")
-                : null);
+                : null,
+            IsGood: !isLow);
     }
 
     internal static HealthIssue? FindConnectionIssue(NetworkStatus network, bool internetMissing)
@@ -259,7 +262,8 @@ public static class HealthCheckBuilder
                     "restart",
                     $"This computer hasn't been restarted for {(int)uptime.TotalDays} days.",
                     "Save your work and choose Restart. Shut down doesn't fully restart Windows.")
-                : null);
+                : null,
+            IsGood: uptime.TotalDays < 14);
 
     // Returns null when Windows can't tell.
     private static bool? IsConnectedToInternet()
@@ -359,7 +363,7 @@ public static class HealthCheckBuilder
             "restart",
             "Windows needs a restart to finish installing updates.",
             "Save your work and choose Update and restart, or Restart, from the Start menu."))
-        : new InfoRow(RestartPendingLabel, "No");
+        : new InfoRow(RestartPendingLabel, "No", IsGood: true);
 
     internal static InfoRow BuildIntuneSyncRow(DateTimeOffset? lastSync, DateTimeOffset now) =>
         new(IntuneLastSyncLabel, lastSync?.ToLocalTime().ToString("g") ?? "Unknown",
@@ -369,7 +373,8 @@ public static class HealthCheckBuilder
                     $"This computer last checked in with your company {(int)(now - lastSync.Value).TotalDays} days ago.",
                     "Connect to the internet, open the settings page, select your work account, then Info and Sync.",
                     SettingsText: "Open work account settings", SettingsUrl: "ms-settings:workplace")
-                : null);
+                : null,
+            IsGood: lastSync >= now.AddDays(-14));
 
     private static IEnumerable<InfoRow> BuildIntuneRows()
     {
@@ -398,7 +403,7 @@ public static class HealthCheckBuilder
                 $@"SOFTWARE\Microsoft\Provisioning\OMADM\Accounts\{enrollmentId}\Protected\ConnInfo");
             return new[]
             {
-                new InfoRow(IntuneEnrolledLabel, "Yes"),
+                new InfoRow(IntuneEnrolledLabel, "Yes", IsGood: true),
                 BuildIntuneSyncRow(ParseSyncTime(connection?.GetValue("ServerLastSuccessTime") as string), DateTimeOffset.UtcNow)
             };
         }

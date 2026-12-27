@@ -226,7 +226,7 @@ public partial class App : Application {
         };
 
         void Check() {
-            var isSeen = window.IsActive && viewModel.IsStatusSelected;
+            var isSeen = window.IsActive && viewModel.IsHomeSelected;
             var message = notifier.Check(viewModel.Issues.Select(i => i.Issue).ToList(), isSeen, DateTimeOffset.UtcNow);
             if (message is not null) {
                 trayIcon.ShowNotification(viewModel.ProductName, message, System.Windows.Forms.ToolTipIcon.Warning);
@@ -242,7 +242,7 @@ public partial class App : Application {
         viewModel.IssuesChecked += (_, _) => Check();
         window.Activated += (_, _) => CheckKnown();
         viewModel.PropertyChanged += (_, e) => {
-            if (e.PropertyName == nameof(MainViewModel.IsStatusSelected)) CheckKnown();
+            if (e.PropertyName == nameof(MainViewModel.IsHomeSelected)) CheckKnown();
         };
         CheckKnown(); // The first check can finish while the app is still starting.
 
@@ -371,6 +371,11 @@ public partial class App : Application {
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) {
         // Route entire handling to the UI dispatcher to avoid cross-thread access to WPF resources.
         Current.Dispatcher.InvokeAsync(() => {
+            if (SystemParameters.HighContrast != ThemeManager.IsHighContrast) {
+                ThemeManager.Reapply();
+                return;
+            }
+
             // Only react to General category (includes theme changes)
             if (e.Category != UserPreferenceCategory.General)
                 return;

@@ -1,0 +1,181 @@
+<UserControl x:Class="InformationBox.UI.Views.FixView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/InformationBox;component/UI/Styles.xaml" />
+    </UserControl.Resources>
+    <Grid Margin="0 10 0 0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="5*" MinWidth="220" MaxWidth="340" />
+            <ColumnDefinition Width="7*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Panel: Action List -->
+        <Border Grid.Column="0"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1" CornerRadius="8" Margin="0 0 8 0"
+                Background="{DynamicResource CardBackgroundBrush}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Search Box -->
+                <Border Grid.Row="0" Padding="8" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0 0 0 1">
+                    <TextBox x:Name="SearchBox" Text="{Binding FixSearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource SearchTextBoxStyle}"
+                             AutomationProperties.Name="Search actions"
+                             IsEnabled="{Binding IsFixIdle}"
+                             Tag="Search actions (Ctrl+F)" />
+                </Border>
+
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding FixesView}"
+                         SelectedItem="{Binding SelectedFix, Mode=TwoWay}"
+                         IsSynchronizedWithCurrentItem="False"
+                         IsEnabled="{Binding IsFixIdle}"
+                         AutomationProperties.Name="Actions"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <Border Padding="10 12 10 4">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource TextLabelBrush}" />
+                                    </Border>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                            <Setter Property="AutomationProperties.HelpText" Value="{Binding Description}" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="ActionItem" Padding="7 8 10 8" Background="Transparent"
+                                                BorderThickness="3 0 0 0" BorderBrush="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ActionItem" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ActionItem" Property="Background" Value="{DynamicResource ChipHoverBackgroundBrush}" />
+                                                <Setter TargetName="ActionItem" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel ToolTip="{Binding Description}">
+                                <Path DockPanel.Dock="Right"
+                                      Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z"
+                                      Fill="{DynamicResource WarningBorderBrush}"
+                                      Width="12" Height="12"
+                                      Stretch="Uniform"
+                                      VerticalAlignment="Center"
+                                      Margin="4 0 0 0"
+                                      ToolTip="Requires administrator"
+                                      Visibility="{Binding RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Description}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" Text="No action matches your search." Style="{StaticResource CaptionText}" Margin="14"
+                           Visibility="{Binding HasNoFixMatches, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16"
+                    Visibility="{Binding HasNoSelectedFix, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="&#xE90F;" Style="{StaticResource IconText}" FontSize="32" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBlock Text="What isn't working?" FontSize="16" FontWeight="SemiBold" Margin="0 10 0 0"
+                       Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+            <TextBlock Text="Choose an action to see what it does. Nothing runs until you select Run." Style="{StaticResource CaptionText}"
+                       TextAlignment="Center" Margin="0 4 0 0" />
+        </StackPanel>
+
+        <Grid Grid.Column="1" Visibility="{Binding HasSelectedFix, Converter={StaticResource BoolToVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding SelectedFix.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <Path Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 1z" Fill="{DynamicResource WarningBorderBrush}" Width="14" Height="14" Stretch="Uniform"
+                                  VerticalAlignment="Center" Margin="8 0 0 0" ToolTip="Requires administrator" Visibility="{Binding SelectedFix.RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedFix.Description}" FontSize="13" TextWrapping="Wrap" Margin="0 4 0 0"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Text="{Binding SelectedFixAdminText}" Style="{StaticResource CaptionText}" Margin="0 6 0 0"
+                               Visibility="{Binding SelectedFix.RequiresAdmin, Converter={StaticResource BoolToVisibility}}" />
+                    <WrapPanel Margin="0 12 0 0">
+                        <Button Style="{StaticResource PrimaryButtonStyle}" MinWidth="90" Command="{Binding ToggleFixCommand}"
+                                Content="{Binding FixButtonText}" />
+                        <Button Style="{StaticResource ChipButtonStyle}" Content="Ask IT for help" Command="{Binding GetHelpCommand}"
+                                Visibility="{Binding FixFailed, Converter={StaticResource BoolToVisibility}}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="0" Margin="0" Visibility="{Binding HasFixOutput, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14 6 8 6" MinHeight="30">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ChipButtonStyle}" Margin="0" Content="Clear" MinWidth="50"
+                                Command="{Binding ClearOutputCommand}" Visibility="{Binding IsFixIdle, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock Text="Result" Style="{StaticResource SectionHeaderText}" Margin="0" />
+                            <TextBlock Text="Running..." Style="{StaticResource CaptionText}" Margin="10 0 0 0" VerticalAlignment="Center"
+                                       Visibility="{Binding IsFixRunning, Converter={StaticResource BoolToVisibility}}" />
+                                <Border Background="{DynamicResource SuccessBackgroundBrush}" BorderBrush="{DynamicResource SuccessBorderBrush}" BorderThickness="1"
+                                        CornerRadius="9" Padding="8 1" Margin="8 0 0 0" Visibility="{Binding FixSuccess, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="Done" FontSize="12" Foreground="{DynamicResource SuccessForegroundBrush}" />
+                                </Border>
+                                <Border Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}" BorderThickness="1"
+                                        CornerRadius="9" Padding="8 1" Margin="8 0 0 0" Visibility="{Binding FixFailed, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="Failed" FontSize="12" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                </Border>
+                        </StackPanel>
+                    </DockPanel>
+                    <ProgressBar DockPanel.Dock="Top" IsIndeterminate="{Binding IsFixRunning}" Height="2" BorderThickness="0" Background="Transparent"
+                                 Foreground="{DynamicResource AccentBrush}" AutomationProperties.Name="Action is running" Visibility="{Binding IsFixRunning, Converter={StaticResource BoolToVisibility}}" />
+                    <Border Background="{DynamicResource OutputBackgroundBrush}" CornerRadius="0 0 7 7">
+                        <TextBox x:Name="Output" Text="{Binding FixOutput, Mode=OneWay}" TextChanged="Output_TextChanged"
+                                 AutomationProperties.Name="Action output"
+                                 FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="10 8"
+                                 Foreground="{DynamicResource OutputForegroundBrush}" Background="Transparent" BorderThickness="0"
+                                 IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                    </Border>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

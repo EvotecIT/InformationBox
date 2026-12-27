@@ -182,7 +182,7 @@ public class RefreshAndConfigTests
         });
 
         Assert.False(vm.ShowOtpTab);
-        Assert.False(vm.ShowHealthTab);
+        Assert.False(vm.ShowHealth);
         Assert.False(File.Exists(folder.File("vault.authimo")));
         Assert.Equal("Portal", Assert.Single(vm.Links).Name);
         Assert.DoesNotContain(vm.Fixes, f => f.Id == "email-logs");

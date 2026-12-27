@@ -54,7 +54,7 @@ public sealed partial class MainViewModel
         _customRows = rows;
         if (_currentTenant is { } tenant)
         {
-            StatusDeviceRows = BuildStatusDeviceRows(tenant);
+            DeviceRows = BuildDeviceRows(tenant);
         }
 
         OnPropertyChanged(nameof(CurrentZone));
@@ -62,7 +62,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(HeaderSubtitle));
         OnPropertyChanged(nameof(LocalSites));
         OnPropertyChanged(nameof(HasLocalSites));
-        OnPropertyChanged(nameof(StatusDeviceRows));
+        OnPropertyChanged(nameof(DeviceRows));
         OnPropertyChanged(nameof(HelpReport));
     }
 

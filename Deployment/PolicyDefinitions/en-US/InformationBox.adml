@@ -69,7 +69,7 @@ If you don't configure this policy, the value from the configuration file or the
 
 If you disable it, the feature is turned off for everyone.</string>
       <string id="ShowHealth">Show health checks and problems</string>
-      <string id="ShowHealth_Help">Shows the Health tab, and problems with their fixes on the Status tab.
+      <string id="ShowHealth_Help">Shows health checks, and problems with their fixes, on the Home tab.
 
 If you don't configure this policy, the value from the configuration file or the built-in default is used.
 
@@ -81,7 +81,7 @@ If you don't configure this policy, the value from the configuration file or the
 
 If you disable it, the feature is turned off for everyone.</string>
       <string id="ShowOtp">Show one-time passwords</string>
-      <string id="ShowOtp_Help">Shows the OTP tab. When disabled, no vault is created. An existing vault is kept.
+      <string id="ShowOtp_Help">Shows the Codes tab. When disabled, no vault is created. An existing vault is kept.
 
 If you don't configure this policy, the value from the configuration file or the built-in default is used.
 
@@ -228,7 +228,7 @@ If you don't configure this policy, the value from the configuration file or the
         <decimalTextBox refId="DefaultWidth_Value" defaultValue="700">Window width</decimalTextBox>
       </presentation>
       <presentation id="DefaultHeight">
-        <decimalTextBox refId="DefaultHeight_Value" defaultValue="520">Window height</decimalTextBox>
+        <decimalTextBox refId="DefaultHeight_Value" defaultValue="600">Window height</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

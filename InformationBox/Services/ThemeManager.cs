@@ -43,11 +43,25 @@ public static class ThemeManager
     public static bool IsAutoMode { get; private set; }
 
     /// <summary>
+    /// Gets whether a Windows contrast theme is in use.
+    /// </summary>
+    internal static bool IsHighContrast { get; private set; }
+
+    private static string _requestedTheme = "Auto";
+
+    /// <summary>
+    /// Applies the chosen theme again after Windows turned a contrast theme on or off.
+    /// </summary>
+    internal static void Reapply() => ApplyTheme(_requestedTheme);
+
+    /// <summary>
     /// Applies the specified theme to the application.
     /// </summary>
     /// <param name="themeName">Theme name (can be "Auto" to follow Windows).</param>
     public static void ApplyTheme(string themeName)
     {
+        _requestedTheme = themeName;
+
         // Handle "Auto" mode - detect Windows theme
         if (string.Equals(themeName, "Auto", StringComparison.OrdinalIgnoreCase))
         {
@@ -59,7 +73,9 @@ public static class ThemeManager
             IsAutoMode = false;
         }
 
-        var normalizedName = NormalizeThemeName(themeName);
+        // Windows' own contrast colors always win, whatever theme is chosen.
+        IsHighContrast = SystemParameters.HighContrast;
+        var normalizedName = IsHighContrast ? "HighContrast" : NormalizeThemeName(themeName);
         var themeUri = new Uri($"pack://application:,,,/Themes/{normalizedName}.xaml", UriKind.Absolute);
 
         ResourceDictionary themeDictionary;
@@ -115,7 +131,7 @@ public static class ThemeManager
     {
         resources.Remove("AccentBrush");
         resources.Remove("AccentForegroundBrush");
-        if (string.IsNullOrWhiteSpace(AccentColor))
+        if (IsHighContrast || string.IsNullOrWhiteSpace(AccentColor))
             return;
 
         try

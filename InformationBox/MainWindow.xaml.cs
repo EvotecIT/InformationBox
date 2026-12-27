@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using InformationBox.Config;
 using InformationBox.Services;
@@ -58,7 +59,66 @@ public partial class MainWindow : Window
     /// </summary>
     public bool MinimizeToTrayOnClose { get; set; }
 
-    private void Close_Click(object sender, RoutedEventArgs e)
+    /// <inheritdoc />
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled)
+        {
+            e.Handled = HandleShortcut(e.Key, System.Windows.Input.Keyboard.Modifiers);
+        }
+    }
+
+    /// <summary>Runs the action of a keyboard shortcut. Returns whether there was one.</summary>
+    internal bool HandleShortcut(Key key, ModifierKeys modifiers)
+    {
+        switch (key, modifiers)
+        {
+            case (Key.Escape, ModifierKeys.None):
+                CloseOrHide();
+                return true;
+            case (Key.F5, ModifierKeys.None) when DataContext is MainViewModel vm:
+                if (vm.RefreshCommand.CanExecute(null)) vm.RefreshCommand.Execute(null);
+                return true;
+            case (Key.F, ModifierKeys.Control) when DataContext is MainViewModel { ShowFixTab: true } vm:
+                vm.IsFixSelected = true;
+                Dispatcher.InvokeAsync(FixPanel.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
+                return true;
+            case ( >= Key.D1 and <= Key.D4, ModifierKeys.Control):
+                if (MainTabs.Items[key - Key.D1] is TabItem { Visibility: Visibility.Visible } tab)
+                {
+                    tab.IsSelected = true;
+                    tab.Focus();
+                }
+
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void ThemePopup_Opened(object? sender, EventArgs e)
+    {
+        // A second click on the button should close the list, not close and reopen it.
+        ThemeButton.IsHitTestVisible = false;
+        (ThemeList.ItemContainerGenerator.ContainerFromItem(ThemeList.SelectedItem) as UIElement ?? ThemeList).Focus();
+    }
+
+    private void ThemePopup_Closed(object? sender, EventArgs e) => ThemeButton.IsHitTestVisible = true;
+
+    private void ThemeList_Chosen(object sender, MouseButtonEventArgs e) => ThemePopup.IsOpen = false;
+
+    private void ThemeList_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is Key.Escape or Key.Enter)
+        {
+            ThemePopup.IsOpen = false;
+            ThemeButton.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void CloseOrHide()
     {
         if (MinimizeToTrayOnClose)
         {
@@ -107,9 +167,8 @@ public partial class MainWindow : Window
 
     private void ApplyDensity(bool dense)
     {
-        double scale = dense ? 0.9 : 1.0;
-        RootGrid.Margin = new Thickness(10 * scale);
-        MainTabs.Padding = new Thickness(0, 2 * scale, 0, 4 * scale);
+        // Text must stay readable, so dense is the normal size and the alternative is larger.
+        double scale = dense ? 1.0 : 1.1;
         RootGrid.LayoutTransform = new ScaleTransform(scale, scale);
     }
 

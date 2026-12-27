@@ -51,7 +51,7 @@ public sealed record TenantOverride
         = null;
 
     /// <summary>
-    /// Gets the tenant's own rows for the Status tab.
+    /// Gets the tenant's own rows for the Home tab.
     /// </summary>
     [JsonPropertyName("infoRows")]
     public IReadOnlyList<InfoField>? InfoRows { get; init; }

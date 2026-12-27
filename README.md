@@ -39,7 +39,7 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 ## Highlights
 - Cross-tenant status without embedded credentials: works with Graph when available, degrades gracefully offline/LDAP.
 - Built-in dense mode (default) for compact UI; configurable window size/placement per tenant.
-- **Troubleshoot** offers 29 built-in fixes for OneDrive, Teams, networking, Windows and diagnostics; 9 are marked as requiring administrator rights. Protected machine config can customize their presentation.
+- **Fix** offers 29 built-in fixes for OneDrive, Teams, networking, Windows and diagnostics; 9 are marked as requiring administrator rights. Protected machine config can customize their presentation.
 - Themeable (Auto/Light/Dark/Classic/Ocean/Forest/Sunset) with white-label branding.
 - Placeholder support in fix commands (`{{SUPPORT_EMAIL}}`, `{{COMPANY_NAME}}`, `{{PRODUCT_NAME}}`).
 - Points out problems such as a full disk, missing network or a waiting restart, with the fix next to each one.
@@ -49,7 +49,7 @@ Modern IT self-service desktop app for Windows. Shows device/account/network sta
 
 ## One-time passwords
 
-The OTP tab stores TOTP and HOTP accounts in an encrypted vault bound to the current Windows
+The Codes tab stores TOTP and HOTP accounts in an encrypted vault bound to the current Windows
 user through DPAPI. Use **Add** for a provider name, account label and Base32 secret, or
 **Add QR** to scan a QR code already visible on your screen. **Pick region** limits the scan
 area. Review the detected account before selecting **Add selected**; migration QR codes
@@ -78,21 +78,25 @@ Evotec Services. Set `showOtp` to `false` to turn the tab off.
 
 ## Application Tabs
 
-The main window has seven tabs:
+The window has four tabs:
 
 | Tab | Contents |
 | --- | --- |
-| Status | Problems found on this computer with a button for each fix, password expiry, connection and IPv4 summaries, plus device and network details. |
-| Health | Device health checks and their current results. |
-| Account | Account identity details, identity source and a copyable user principal name. |
-| OTP | Encrypted TOTP/HOTP accounts, QR import and code copying. |
-| Network | Adapter and connection details, device overview and shortcuts to network settings. |
-| Support | Your own support text, a form for asking IT for help, configured links, local sites for the current zone and support contacts. |
-| Troubleshoot | Built-in fixes grouped by category, confirmation prompts and command results. Hidden when no fixes are visible. |
+| Home | What needs attention, with a button for each fix. Below it the password expiry, connection and IP address, the main device details, and sections that open for health checks, account, network and app details. |
+| Fix | Built-in fixes grouped by category, with search, confirmation prompts and command results. Hidden when no fixes are visible. |
+| Support | Your own support text, a form for asking IT for help, support contacts, configured links and local sites for the current zone. |
+| Codes | One-time passwords: encrypted TOTP/HOTP accounts, QR import and code copying. |
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+1` to `Ctrl+4` | Open a tab |
+| `Ctrl+F` | Search the fixes |
+| `F5` | Refresh |
+| `Esc` | Close the window, or hide it when it stays in the notification area |
 
 ### Problems and help
 
-The Status tab says what is wrong, what to do about it and offers the matching action or Windows settings page:
+Home says what is wrong, what to do about it and offers the matching action or Windows settings page:
 
 | Problem | When it appears |
 | --- | --- |
@@ -103,10 +107,10 @@ The Status tab says what is wrong, what to do about it and offers the matching a
 | Old Intune check-in | An enrolled device last synced more than 14 days ago |
 
 An action appears only when the user can run it. After an action finishes, the checks run again. Set `showHealth` to
-`false` to turn off both the Health tab and these messages.
+`false` to turn off the health checks and these messages.
 
 When the window is closed or in the background, a problem that lasts 10 minutes is announced once from the notification
-area. Selecting the message opens the Status tab. Problems the user has already seen there are not announced, one that
+area. Selecting the message opens Home. Problems the user has already seen there are not announced, one that
 comes and goes is announced at most once a day, and having no network at all is never announced. Set `notifyProblems` to
 `false` to turn the messages off.
 
@@ -118,37 +122,22 @@ message in the default mail app and leaves sending to the user.
 ## Screenshots & Themes
 The views below use fictional sample data.
 
-- Main status view (default)
+![Home with three things that need attention](Assets/Images/InformationBox01.png)
 
-![Main status view](Assets/Images/InformationBox01.png)
+![Fix, after running an action](Assets/Images/InformationBox02.png)
 
-- Troubleshoot tab
+![Support with contacts and the form for asking IT](Assets/Images/InformationBox03.png)
 
-![Troubleshoot tab](Assets/Images/InformationBox02.png)
+![Health checks and account details on Home](Assets/Images/InformationBox05.png)
 
-- Support links and contacts
-
-![Support links and contacts](Assets/Images/InformationBox03.png)
-
-The other tabs use the same sample profile:
-
-![Health checks](Assets/Images/InformationBox05.png)
-
-![Account information](Assets/Images/InformationBox-Account.png)
-
-![Network information](Assets/Images/InformationBox-Network.png)
-
-![One-time password view](Assets/Images/InformationBox-OTP.png)
+![One-time passwords](Assets/Images/InformationBox-OTP.png)
 
 ### Theme Variants
-- Forest theme
+Light, Dark, Classic, Ocean, Forest and Sunset are included. **Auto** follows Windows. When a Windows contrast theme is on, its colors are used instead.
 
-![Forest theme](Assets/Images/InformationBox01-Forest.png)
-- Light theme
-![Light theme](Assets/Images/InformationBox01-Light.png)
-- Ocean theme
+![Dark theme](Assets/Images/InformationBox01-Dark.png)
 ![Ocean theme](Assets/Images/InformationBox01-Ocean.png)
-- Sunset theme
+![Forest theme](Assets/Images/InformationBox01-Forest.png)
 ![Sunset theme](Assets/Images/InformationBox01-Sunset.png)
 
 ## Build & Run
@@ -216,7 +205,7 @@ Once this file is in place, users can't replace it with `--config` or a file of 
 
 This lists misspelled settings, values of the wrong type and addresses that won't open, without showing a window. The exit code is `0` when the file is fine and `1` when it isn't. Leave out the path to check what a computer uses now, including policies. Run it as the user to include user policies.
 
-A mistake affects only the setting it is in, and everything else still applies. Mistakes are also written to the log, and the **Configuration** row on the Status tab shows how many there are.
+A mistake affects only the setting it is in, and everything else still applies. Mistakes are also written to the log, and the **Configuration** row under **Device and app** on Home shows how many there are.
 
 The example file refers to [config.schema.json](InformationBox/Assets/config.schema.json), so editors such as Visual Studio Code suggest settings and mark mistakes while you type.
 
@@ -294,7 +283,7 @@ Only one copy runs per signed-in user. Starting it again opens the existing wind
 "layout": {
   "startMinimized": false,
   "defaultWidth": 700,
-  "defaultHeight": 520,
+  "defaultHeight": 600,
   "horizontalAnchor": "Right",
   "verticalAnchor": "Bottom",
   "offsetX": 0,
@@ -312,14 +301,14 @@ Only one copy runs per signed-in user. Starting it again opens the existing wind
 | --------------------- | ------- | ------------------------------------------------ |
 | `startMinimized`      | false   | Start in the notification area                   |
 | `defaultWidth`        | 700     | Initial window width                             |
-| `defaultHeight`       | 520     | Initial window height                            |
+| `defaultHeight`       | 600     | Initial window height                            |
 | `horizontalAnchor`    | Right   | Left / Center / Right                            |
 | `verticalAnchor`      | Bottom  | Top / Center / Bottom                            |
 | `offsetX` / `offsetY` | 0       | Pixel offsets from anchor                        |
 | `multiMonitor`        | Active  | Active (display with the pointer) / Primary      |
 | `trayOnly`            | false   | Hide main window; run only from tray             |
 | `minimizeOnClose`     | true    | Close/X hides to tray instead of exiting         |
-| `denseMode`           | true    | Tighter padding/spacing                          |
+| `denseMode`           | true    | Normal size. `false` makes everything 10% larger |
 | `maxContentWidth`     | 0       | Cap content width (0 = no cap)                   |
 
 ## Feature Flags
@@ -331,9 +320,9 @@ All flags are on by default.
 | `showLocalSites` | Local sites on the Support tab |
 | `showHelp` | Links in the `Help` section |
 | `showContacts` | Contacts on the Support tab |
-| `showHealth` | Health tab, and problems on the Status tab |
+| `showHealth` | Health checks and problems on Home |
 | `notifyProblems` | A message from the notification area, once per problem |
-| `showOtp` | OTP tab |
+| `showOtp` | Codes tab |
 | `showThemePicker` | The theme list. When off, everyone gets the configured theme |
 
 ## Links, Zones, and Local Sites
@@ -368,7 +357,7 @@ All flags are on by default.
 "supportInfo": { "title": "IT Service Desk", "text": "Open Monday to Friday.\nOutside these hours, call the emergency number." }
 ```
 
-`infoRows` adds rows to the device card on the Status tab and to the summary sent to IT. Each row accepts:
+`infoRows` adds rows to the device card on Home and to the summary sent to IT. Each row accepts:
 
 | Property | Purpose |
 | --- | --- |
@@ -396,7 +385,7 @@ Use a built-in action's `id` to change its order or visibility from a protected 
 Elevation behavior:
 - The default build does not trigger UAC prompts. Actions marked `requiresAdmin: true` can run only when Information Box itself is already running as administrator. Otherwise **Run** is disabled and the user is told to contact IT support.
 - Runtime JSON cannot enable UAC prompts. A custom build can set `allowElevation` in the embedded `Assets/config.default.json` before compilation.
-- The app invokes the system copy of Windows PowerShell for elevated actions. Output and errors remain in the separate PowerShell window until the user presses Enter; the Troubleshoot tab then records the exit status. Elevated output is not written to the invoking user's temporary directory.
+- The app invokes the system copy of Windows PowerShell for elevated actions. Output and errors remain in the separate PowerShell window until the user presses Enter; the Fix tab then records the exit status. Elevated output is not written to the invoking user's temporary directory.
 - The embedded `allowElevation` setting controls prompts initiated by Information Box. The built-in SFC and DISM actions follow this setting.
 
 Results and safety:
@@ -709,7 +698,7 @@ InformationBox/
 ├─ Config/            # strongly-typed config records & enums
 ├─ Services/          # Graph/LDAP/device helpers
 ├─ Themes/            # XAML theme resources
-├─ UI/                # ViewModels, commands, components
+├─ UI/                # shared styles, tab views, ViewModels, commands
 ├─ App.xaml           # app entry
 └─ MainWindow.xaml    # main shell
 ```

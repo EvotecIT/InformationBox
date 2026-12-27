@@ -96,7 +96,7 @@ public class ConfigFilesTests
         Assert.Equal(JsonSerializer.Serialize(new AppConfig()), JsonSerializer.Serialize(file));
     }
 
-    private static string SourceFolder([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+    internal static string SourceFolder([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 
     private static JsonObject Describe(Type type, IReadOnlyDictionary<string, string> docs)
     {
