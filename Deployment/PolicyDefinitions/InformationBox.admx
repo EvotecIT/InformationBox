@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="informationbox" namespace="Evotec.Policies.InformationBox" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_InformationBox" displayName="$(string.SUPPORTED_InformationBox)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Cat_Evotec" displayName="$(string.Cat_Evotec)" />
+    <category name="Cat_InformationBox" displayName="$(string.Cat_InformationBox)">
+      <parentCategory ref="Cat_Evotec" />
+    </category>
+    <category name="Cat_Branding" displayName="$(string.Cat_Branding)">
+      <parentCategory ref="Cat_InformationBox" />
+    </category>
+    <category name="Cat_Features" displayName="$(string.Cat_Features)">
+      <parentCategory ref="Cat_InformationBox" />
+    </category>
+    <category name="Cat_Password" displayName="$(string.Cat_Password)">
+      <parentCategory ref="Cat_InformationBox" />
+    </category>
+    <category name="Cat_Window" displayName="$(string.Cat_Window)">
+      <parentCategory ref="Cat_InformationBox" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="Configuration" class="Both" displayName="$(string.Configuration)" explainText="$(string.Configuration_Help)" presentation="$(presentation.Configuration)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_InformationBox" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <multiText id="Configuration_Value" valueName="Configuration" required="true" maxLength="16383" maxStrings="0" />
+      </elements>
+    </policy>
+    <policy name="ClientId" class="Both" displayName="$(string.ClientId)" explainText="$(string.ClientId_Help)" presentation="$(presentation.ClientId)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_InformationBox" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="ClientId_Value" valueName="auth.clientId" required="true" />
+      </elements>
+    </policy>
+    <policy name="SupportTitle" class="Both" displayName="$(string.SupportTitle)" explainText="$(string.SupportTitle_Help)" presentation="$(presentation.SupportTitle)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_InformationBox" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="SupportTitle_Value" valueName="supportInfo.title" required="true" />
+      </elements>
+    </policy>
+    <policy name="SupportText" class="Both" displayName="$(string.SupportText)" explainText="$(string.SupportText_Help)" presentation="$(presentation.SupportText)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_InformationBox" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <multiText id="SupportText_Value" valueName="supportInfo.text" required="true" maxLength="16383" maxStrings="0" />
+      </elements>
+    </policy>
+    <policy name="ProductName" class="Both" displayName="$(string.ProductName)" explainText="$(string.ProductName_Help)" presentation="$(presentation.ProductName)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="ProductName_Value" valueName="branding.productName" required="true" />
+      </elements>
+    </policy>
+    <policy name="CompanyName" class="Both" displayName="$(string.CompanyName)" explainText="$(string.CompanyName_Help)" presentation="$(presentation.CompanyName)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="CompanyName_Value" valueName="branding.companyName" required="true" />
+      </elements>
+    </policy>
+    <policy name="SupportEmail" class="Both" displayName="$(string.SupportEmail)" explainText="$(string.SupportEmail_Help)" presentation="$(presentation.SupportEmail)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="SupportEmail_Value" valueName="branding.supportEmail" required="true" />
+      </elements>
+    </policy>
+    <policy name="Logo" class="Both" displayName="$(string.Logo)" explainText="$(string.Logo_Help)" presentation="$(presentation.Logo)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="Logo_Value" valueName="branding.logo" required="true" />
+      </elements>
+    </policy>
+    <policy name="Icon" class="Both" displayName="$(string.Icon)" explainText="$(string.Icon_Help)" presentation="$(presentation.Icon)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="Icon_Value" valueName="branding.icon" required="true" />
+      </elements>
+    </policy>
+    <policy name="AccentColor" class="Both" displayName="$(string.AccentColor)" explainText="$(string.AccentColor_Help)" presentation="$(presentation.AccentColor)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="AccentColor_Value" valueName="branding.primaryColor" required="true" />
+      </elements>
+    </policy>
+    <policy name="Theme" class="Both" displayName="$(string.Theme)" explainText="$(string.Theme_Help)" presentation="$(presentation.Theme)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <enum id="Theme_Value" valueName="branding.theme" required="true">
+          <item displayName="$(string.Theme_Auto)">
+            <value>
+              <string>Auto</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Light)">
+            <value>
+              <string>Light</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Dark)">
+            <value>
+              <string>Dark</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Classic)">
+            <value>
+              <string>Classic</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Ocean)">
+            <value>
+              <string>Ocean</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Forest)">
+            <value>
+              <string>Forest</string>
+            </value>
+          </item>
+          <item displayName="$(string.Theme_Sunset)">
+            <value>
+              <string>Sunset</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ShowThemePicker" class="Both" displayName="$(string.ShowThemePicker)" explainText="$(string.ShowThemePicker_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showThemePicker">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ShowHealth" class="Both" displayName="$(string.ShowHealth)" explainText="$(string.ShowHealth_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showHealth">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="NotifyProblems" class="Both" displayName="$(string.NotifyProblems)" explainText="$(string.NotifyProblems_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.notifyProblems">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ShowOtp" class="Both" displayName="$(string.ShowOtp)" explainText="$(string.ShowOtp_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showOtp">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ShowContacts" class="Both" displayName="$(string.ShowContacts)" explainText="$(string.ShowContacts_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showContacts">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ShowLocalSites" class="Both" displayName="$(string.ShowLocalSites)" explainText="$(string.ShowLocalSites_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showLocalSites">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ShowHelp" class="Both" displayName="$(string.ShowHelp)" explainText="$(string.ShowHelp_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="featureFlags.showHelp">
+      <parentCategory ref="Cat_Features" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="OnPremDays" class="Both" displayName="$(string.OnPremDays)" explainText="$(string.OnPremDays_Help)" presentation="$(presentation.OnPremDays)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Password" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <decimal id="OnPremDays_Value" valueName="passwordPolicy.onPremDays" required="true" minValue="0" maxValue="9999" />
+      </elements>
+    </policy>
+    <policy name="CloudDays" class="Both" displayName="$(string.CloudDays)" explainText="$(string.CloudDays_Help)" presentation="$(presentation.CloudDays)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Password" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <decimal id="CloudDays_Value" valueName="passwordPolicy.cloudDays" required="true" minValue="0" maxValue="9999" />
+      </elements>
+    </policy>
+    <policy name="NotifyDays" class="Both" displayName="$(string.NotifyDays)" explainText="$(string.NotifyDays_Help)" presentation="$(presentation.NotifyDays)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Password" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <decimal id="NotifyDays_Value" valueName="passwordPolicy.notifyDays" required="true" minValue="0" maxValue="365" />
+      </elements>
+    </policy>
+    <policy name="ChangeUrl" class="Both" displayName="$(string.ChangeUrl)" explainText="$(string.ChangeUrl_Help)" presentation="$(presentation.ChangeUrl)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Password" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <text id="ChangeUrl_Value" valueName="passwordPolicy.changeUrl" required="true" />
+      </elements>
+    </policy>
+    <policy name="StartMinimized" class="Both" displayName="$(string.StartMinimized)" explainText="$(string.StartMinimized_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="layout.startMinimized">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="MinimizeOnClose" class="Both" displayName="$(string.MinimizeOnClose)" explainText="$(string.MinimizeOnClose_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="layout.minimizeOnClose">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="TrayOnly" class="Both" displayName="$(string.TrayOnly)" explainText="$(string.TrayOnly_Help)" key="SOFTWARE\Policies\Evotec\InformationBox" valueName="layout.trayOnly">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="PreferredCorner" class="Both" displayName="$(string.PreferredCorner)" explainText="$(string.PreferredCorner_Help)" presentation="$(presentation.PreferredCorner)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <enum id="PreferredCorner_Value" valueName="layout.preferredCorner" required="true">
+          <item displayName="$(string.PreferredCorner_TopLeft)">
+            <value>
+              <string>TopLeft</string>
+            </value>
+          </item>
+          <item displayName="$(string.PreferredCorner_TopRight)">
+            <value>
+              <string>TopRight</string>
+            </value>
+          </item>
+          <item displayName="$(string.PreferredCorner_BottomLeft)">
+            <value>
+              <string>BottomLeft</string>
+            </value>
+          </item>
+          <item displayName="$(string.PreferredCorner_BottomRight)">
+            <value>
+              <string>BottomRight</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="DefaultWidth" class="Both" displayName="$(string.DefaultWidth)" explainText="$(string.DefaultWidth_Help)" presentation="$(presentation.DefaultWidth)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <decimal id="DefaultWidth_Value" valueName="layout.defaultWidth" required="true" minValue="400" maxValue="4000" />
+      </elements>
+    </policy>
+    <policy name="DefaultHeight" class="Both" displayName="$(string.DefaultHeight)" explainText="$(string.DefaultHeight_Help)" presentation="$(presentation.DefaultHeight)" key="SOFTWARE\Policies\Evotec\InformationBox">
+      <parentCategory ref="Cat_Window" />
+      <supportedOn ref="SUPPORTED_InformationBox" />
+      <elements>
+        <decimal id="DefaultHeight_Value" valueName="layout.defaultHeight" required="true" minValue="300" maxValue="4000" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

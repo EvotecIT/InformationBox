@@ -1,0 +1,1435 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Information Box configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "The schema version of the persisted configuration.",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "featureFlags": {
+      "description": "The feature flag switches that control optional UI areas.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "showLocalSites": {
+          "description": "Whether the Local Sites card is displayed.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showHelp": {
+          "description": "Whether links in the Help section are shown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showContacts": {
+          "description": "Whether the contacts panel is visible.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showHealth": {
+          "description": "Whether the Health tab is shown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "notifyProblems": {
+          "description": "Whether problems found while the window is closed are announced from the notification area.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showThemePicker": {
+          "description": "Whether users can choose a theme. When off, everyone gets the configured one.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showOtp": {
+          "description": "Whether the one-time password tab is shown. When off, no vault is created.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "links": {
+      "description": "The navigation links shown inside the app.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The user-facing text for the link button.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The destination URL opened when the link is clicked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "An optional icon identifier for the link.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "description": "The section that groups the link in the UI.",
+            "enum": [
+              "Support",
+              "Apps",
+              "Help",
+              "Custom"
+            ]
+          },
+          "visible": {
+            "description": "Whether the link should be displayed.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "order": {
+            "description": "The order used when sorting links within a section.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "passwordPolicy": {
+      "description": "The password expiration policy thresholds.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "onPremDays": {
+          "description": "The maximum allowed password age for on-premises accounts.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cloudDays": {
+          "description": "The maximum allowed password age for cloud-only accounts.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "notifyDays": {
+          "description": "How many days before expiry the user is warned once a day. Zero turns the reminder off.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "changeUrl": {
+          "description": "An optional web page where users can change their password.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "zones": {
+      "description": "The domain-to-zone mappings for local site grouping.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "The DNS domain matched against the user's sign-in domain and the Windows domain. It also covers its subdomains.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "The friendly zone label shown in the UI.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "zone": {
+      "description": "Where the zone comes from when it is set on the computer, and the caption used to show it.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "The caption shown next to the value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registryKey": {
+          "description": "The registry key to read, starting with HKLM\\ or HKCU\\.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registryValue": {
+          "description": "The name of the registry value. Leave empty for the key's default value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "environmentVariable": {
+          "description": "The name of the environment variable to read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "A fixed value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "map": {
+          "description": "Friendly texts for raw values. A value that isn't listed is shown as it is.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "fallback": {
+          "description": "The text used when nothing was found. Without it, the row is hidden.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "infoRows": {
+      "description": "The organization's own rows for the Status tab.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "The caption shown next to the value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registryKey": {
+            "description": "The registry key to read, starting with HKLM\\ or HKCU\\.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registryValue": {
+            "description": "The name of the registry value. Leave empty for the key's default value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environmentVariable": {
+            "description": "The name of the environment variable to read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "A fixed value.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "map": {
+            "description": "Friendly texts for raw values. A value that isn't listed is shown as it is.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fallback": {
+            "description": "The text used when nothing was found. Without it, the row is hidden.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "supportInfo": {
+      "description": "The text from IT shown on the Support tab.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "The heading above the text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text. Nothing is shown while it is empty.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "localSites": {
+      "description": "The environment-specific site shortcuts.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "The user-facing description of the local site.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The address opened when the entry is selected.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "description": "The zone identifier this site belongs to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visible": {
+            "description": "Whether the link is shown.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "order": {
+            "description": "The ordering value used when sorting sites.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "contacts": {
+      "description": "The contact directory entries surfaced in the UI.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "The display label for the contact.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "description": "The contact email address, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "description": "The contact phone number, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "fixes": {
+      "description": "The user-facing fix actions (scripts/commands) exposed in the Fix tab.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Optional stable identifier for built-in actions (enables overrides).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "restart-onedrive",
+              "reset-onedrive",
+              "restart-teams",
+              "reset-teams-cache",
+              "clear-edge-cache",
+              "clear-chrome-cache",
+              "clear-firefox-cache",
+              "restart-outlook",
+              "clear-outlook-cache",
+              "repair-outlook-teams-addin",
+              "clear-office-cache",
+              "release-renew-ip",
+              "reset-vpn-adapter",
+              "test-connectivity",
+              "flush-dns",
+              "reset-winsock",
+              "reset-network-stack",
+              "restart-print-spooler",
+              "clear-print-queue",
+              "wsreset",
+              "restart-explorer",
+              "clear-temp-files",
+              "sfc-scan",
+              "dism-repair",
+              "check-windows-update",
+              "gpupdate",
+              "gpupdate-admin",
+              "collect-logs",
+              "email-logs"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "enum": [
+              "OneDrive",
+              "Teams",
+              "Browser",
+              "Office",
+              "Network",
+              "Printing",
+              "Windows",
+              "Support",
+              "Custom"
+            ]
+          },
+          "visible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "order": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "branding": {
+      "description": "The branding customization settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "productName": {
+          "description": "The product title displayed across the window.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "primaryColor": {
+          "description": "An optional accent color (hex) that replaces the accent of every theme.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "logo": {
+          "description": "The optional logo asset path or URL displayed in header. Supports: relative path, absolute path, URL, or pack URI.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "logoWidth": {
+          "description": "The logo width in pixels. Use 0 for auto-sizing.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "logoHeight": {
+          "description": "The logo height in pixels. Use a larger value for full logos.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "icon": {
+          "description": "The application icon path (used for window icon and taskbar).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "companyName": {
+          "description": "The company/vendor name shown in about or footer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "supportEmail": {
+          "description": "The support email address used for log collection actions.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "theme": {
+          "description": "The UI theme. Valid values: \"Light\", \"Dark\", \"Classic\", \"Ocean\", \"Forest\", \"Sunset\", \"Auto\".",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Auto",
+            "Light",
+            "Dark",
+            "Classic",
+            "Ocean",
+            "Forest",
+            "Sunset"
+          ]
+        }
+      }
+    },
+    "layout": {
+      "description": "The layout options applied to the main window.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startMinimized": {
+          "description": "Whether the app should launch minimized.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "defaultWidth": {
+          "description": "The default window width in pixels.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "defaultHeight": {
+          "description": "The default window height in pixels.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "preferredCorner": {
+          "description": "The preferred monitor corner where the window should appear.",
+          "enum": [
+            "TopLeft",
+            "TopRight",
+            "BottomLeft",
+            "BottomRight"
+          ]
+        },
+        "horizontalAnchor": {
+          "description": "Horizontal anchor for initial placement.",
+          "enum": [
+            "Left",
+            "Center",
+            "Right"
+          ]
+        },
+        "verticalAnchor": {
+          "description": "Vertical anchor for initial placement.",
+          "enum": [
+            "Top",
+            "Center",
+            "Bottom"
+          ]
+        },
+        "offsetX": {
+          "description": "Optional pixel offset applied after anchoring on the X axis.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offsetY": {
+          "description": "Optional pixel offset applied after anchoring on the Y axis.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "denseMode": {
+          "description": "Enables tighter spacing and slightly smaller text.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "maxContentWidth": {
+          "description": "Caps the maximum usable content width to avoid huge gutters on ultrawide screens (0 = no cap).",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "multiMonitor": {
+          "description": "The behavior to select the display in multi-monitor scenarios.",
+          "enum": [
+            "Primary",
+            "Active",
+            "DisplayIndex"
+          ]
+        },
+        "trayOnly": {
+          "description": "Whether the window should remain in the tray only.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "minimizeOnClose": {
+          "description": "Whether clicking Close/X should minimize to tray instead of exiting.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "tenantOverrides": {
+      "description": "The per-tenant overrides keyed by tenant identifier.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "links": {
+            "description": "Optional tenant-specific link overrides.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "The user-facing text for the link button.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "description": "The destination URL opened when the link is clicked.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "description": "An optional icon identifier for the link.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "section": {
+                  "description": "The section that groups the link in the UI.",
+                  "enum": [
+                    "Support",
+                    "Apps",
+                    "Help",
+                    "Custom"
+                  ]
+                },
+                "visible": {
+                  "description": "Whether the link should be displayed.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "order": {
+                  "description": "The order used when sorting links within a section.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "passwordPolicy": {
+            "description": "A tenant-specific password policy override.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "onPremDays": {
+                "description": "The maximum allowed password age for on-premises accounts.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cloudDays": {
+                "description": "The maximum allowed password age for cloud-only accounts.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "notifyDays": {
+                "description": "How many days before expiry the user is warned once a day. Zero turns the reminder off.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "changeUrl": {
+                "description": "An optional web page where users can change their password.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "featureFlags": {
+            "description": "The feature flags to override for the tenant.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "showLocalSites": {
+                "description": "Whether the Local Sites card is displayed.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "showHelp": {
+                "description": "Whether links in the Help section are shown.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "showContacts": {
+                "description": "Whether the contacts panel is visible.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "showHealth": {
+                "description": "Whether the Health tab is shown.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "notifyProblems": {
+                "description": "Whether problems found while the window is closed are announced from the notification area.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "showThemePicker": {
+                "description": "Whether users can choose a theme. When off, everyone gets the configured one.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "showOtp": {
+                "description": "Whether the one-time password tab is shown. When off, no vault is created.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "branding": {
+            "description": "Branding overrides applied for the tenant.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "productName": {
+                "description": "The product title displayed across the window.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "primaryColor": {
+                "description": "An optional accent color (hex) that replaces the accent of every theme.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "logo": {
+                "description": "The optional logo asset path or URL displayed in header. Supports: relative path, absolute path, URL, or pack URI.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "logoWidth": {
+                "description": "The logo width in pixels. Use 0 for auto-sizing.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "logoHeight": {
+                "description": "The logo height in pixels. Use a larger value for full logos.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "icon": {
+                "description": "The application icon path (used for window icon and taskbar).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "description": "The company/vendor name shown in about or footer.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "supportEmail": {
+                "description": "The support email address used for log collection actions.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "theme": {
+                "description": "The UI theme. Valid values: \"Light\", \"Dark\", \"Classic\", \"Ocean\", \"Forest\", \"Sunset\", \"Auto\".",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "zones": {
+            "description": "Tenant-specific domain-to-zone mappings.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "description": "The DNS domain matched against the user's sign-in domain and the Windows domain. It also covers its subdomains.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "zone": {
+                  "description": "The friendly zone label shown in the UI.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "zone": {
+            "description": "Where the zone comes from for the tenant.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "description": "The caption shown next to the value.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registryKey": {
+                "description": "The registry key to read, starting with HKLM\\ or HKCU\\.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "registryValue": {
+                "description": "The name of the registry value. Leave empty for the key's default value.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "environmentVariable": {
+                "description": "The name of the environment variable to read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "description": "A fixed value.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "map": {
+                "description": "Friendly texts for raw values. A value that isn't listed is shown as it is.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "fallback": {
+                "description": "The text used when nothing was found. Without it, the row is hidden.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "infoRows": {
+            "description": "The tenant's own rows for the Status tab.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "description": "The caption shown next to the value.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "registryKey": {
+                  "description": "The registry key to read, starting with HKLM\\ or HKCU\\.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "registryValue": {
+                  "description": "The name of the registry value. Leave empty for the key's default value.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environmentVariable": {
+                  "description": "The name of the environment variable to read.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "description": "A fixed value.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "map": {
+                  "description": "Friendly texts for raw values. A value that isn't listed is shown as it is.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "fallback": {
+                  "description": "The text used when nothing was found. Without it, the row is hidden.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "supportInfo": {
+            "description": "The tenant's text for the Support tab.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "description": "The heading above the text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The text. Nothing is shown while it is empty.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "localSites": {
+            "description": "Tenant-specific local site definitions.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "description": "The user-facing description of the local site.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "description": "The address opened when the entry is selected.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "zone": {
+                  "description": "The zone identifier this site belongs to.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "visible": {
+                  "description": "Whether the link is shown.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "order": {
+                  "description": "The ordering value used when sorting sites.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "contacts": {
+            "description": "Tenant-specific contact entries.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "description": "The display label for the contact.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "description": "The contact email address, if any.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "phone": {
+                  "description": "The contact phone number, if any.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "layout": {
+            "description": "Layout overrides that apply to the tenant.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "startMinimized": {
+                "description": "Whether the app should launch minimized.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "defaultWidth": {
+                "description": "The default window width in pixels.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "defaultHeight": {
+                "description": "The default window height in pixels.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "preferredCorner": {
+                "description": "The preferred monitor corner where the window should appear.",
+                "enum": [
+                  "TopLeft",
+                  "TopRight",
+                  "BottomLeft",
+                  "BottomRight"
+                ]
+              },
+              "horizontalAnchor": {
+                "description": "Horizontal anchor for initial placement.",
+                "enum": [
+                  "Left",
+                  "Center",
+                  "Right"
+                ]
+              },
+              "verticalAnchor": {
+                "description": "Vertical anchor for initial placement.",
+                "enum": [
+                  "Top",
+                  "Center",
+                  "Bottom"
+                ]
+              },
+              "offsetX": {
+                "description": "Optional pixel offset applied after anchoring on the X axis.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "offsetY": {
+                "description": "Optional pixel offset applied after anchoring on the Y axis.",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "denseMode": {
+                "description": "Enables tighter spacing and slightly smaller text.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "maxContentWidth": {
+                "description": "Caps the maximum usable content width to avoid huge gutters on ultrawide screens (0 = no cap).",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "multiMonitor": {
+                "description": "The behavior to select the display in multi-monitor scenarios.",
+                "enum": [
+                  "Primary",
+                  "Active",
+                  "DisplayIndex"
+                ]
+              },
+              "trayOnly": {
+                "description": "Whether the window should remain in the tray only.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "minimizeOnClose": {
+                "description": "Whether clicking Close/X should minimize to tray instead of exiting.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "health": {
+            "description": "Health check overrides that apply to the tenant.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "pingTimeoutMs": {
+                "description": "Ping timeout used for reachability/latency checks (0 disables ping checks).",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cacheSeconds": {
+                "description": "Cache duration in seconds to avoid repeated probing on rapid refreshes (0 disables caching).",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "pingTargets": {
+                "description": "Optional ping targets shown under Health.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "target": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "auth": {
+      "description": "The authentication configuration for Graph calls.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "clientId": {
+          "description": "The application (client) ID used to request Graph tokens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "health": {
+      "description": "Configuration for non-admin health checks (reachability, update age, MDM, etc.).",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pingTimeoutMs": {
+          "description": "Ping timeout used for reachability/latency checks (0 disables ping checks).",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cacheSeconds": {
+          "description": "Cache duration in seconds to avoid repeated probing on rapid refreshes (0 disables caching).",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pingTargets": {
+          "description": "Optional ping targets shown under Health.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "$schema": {
+      "type": "string"
+    }
+  }
+}

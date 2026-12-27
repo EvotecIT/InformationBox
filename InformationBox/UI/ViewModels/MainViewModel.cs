@@ -83,7 +83,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _userSettings = userSettings;
         _uiContext = SynchronizationContext.Current;
         // Use user's saved preference, or "Auto" if in auto mode, or the current applied theme
-        _selectedTheme = !string.IsNullOrWhiteSpace(userSettings.Theme)
+        _selectedTheme = ShowThemePicker && !string.IsNullOrWhiteSpace(userSettings.Theme)
             ? userSettings.Theme
             : (ThemeManager.IsAutoMode ? "Auto" : ThemeManager.CurrentTheme);
         ProductName = config.Branding.ProductName;
@@ -622,6 +622,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<string> AvailableThemes => ThemeManager.AvailableThemes;
 
     /// <summary>
+    /// Gets whether users can choose a theme.
+    /// </summary>
+    public bool ShowThemePicker => Config.FeatureFlags.ShowThemePicker;
+
+    /// <summary>
     /// Gets or sets the currently selected theme.
     /// </summary>
     public string SelectedTheme
@@ -887,13 +892,28 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private string DescribeConfigSource()
     {
         var source = ConfigSource == "embedded-default" ? "Built-in defaults" : ConfigSource;
-        return HasConfigWarning ? $"{source} (a configuration file was skipped; see the log)" : source;
+        if (HasConfigPolicy)
+        {
+            source += " and company policy";
+        }
+
+        return ConfigProblemCount switch
+        {
+            0 => source,
+            1 => $"{source} (1 problem; see the log)",
+            _ => $"{source} ({ConfigProblemCount} problems; see the log)"
+        };
     }
 
     /// <summary>
-    /// Gets or sets whether a configuration file was found but could not be used.
+    /// Gets or sets whether Group Policy or Intune sets part of the configuration.
     /// </summary>
-    internal bool HasConfigWarning { get; set; }
+    internal bool HasConfigPolicy { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many mistakes the configuration contains.
+    /// </summary>
+    internal int ConfigProblemCount { get; set; }
 
     private ReadOnlyCollection<InfoRow> BuildStatusDeviceRows(TenantContext ctx)
     {

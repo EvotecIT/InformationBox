@@ -38,6 +38,12 @@ public sealed record FeatureFlags
     public bool NotifyProblems { get; init; } = true;
 
     /// <summary>
+    /// Gets a value indicating whether users can choose a theme. When off, everyone gets the configured one.
+    /// </summary>
+    [JsonPropertyName("showThemePicker")]
+    public bool ShowThemePicker { get; init; } = true;
+
+    /// <summary>
     /// Gets a value indicating whether the one-time password tab is shown. When off, no vault is created.
     /// </summary>
     [JsonPropertyName("showOtp")]

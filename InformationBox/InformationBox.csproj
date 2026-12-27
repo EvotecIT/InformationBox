@@ -42,6 +42,9 @@
     <Content Include="Assets\**\*" Exclude="Assets\config.default.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\Deployment\PolicyDefinitions\**\*" LinkBase="PolicyDefinitions">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Deployment\Install-Configuration.ps1" Link="Install-Configuration.ps1">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

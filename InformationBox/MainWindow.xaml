@@ -1208,7 +1208,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding ShowThemePicker, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="Theme:"
                                Foreground="{DynamicResource TextMutedBrush}"
                                FontSize="12"

@@ -204,24 +204,58 @@ Copy [config.example.json](InformationBox/Assets/config.example.json), change it
 powershell -ExecutionPolicy Bypass -File Install-Configuration.ps1 -Path config.json
 ```
 
-[Install-Configuration.ps1](Deployment/Install-Configuration.ps1) is also included in every package. It copies the file to `C:\ProgramData\InformationBox` and sets the permissions Information Box requires. The configuration is kept when the MSI is upgraded or removed.
+[Install-Configuration.ps1](Deployment/Install-Configuration.ps1) is also included in every package. It copies the file to `C:\ProgramData\InformationBox` and sets the permissions Information Box requires. When `InformationBox.exe` is in the same folder, the script checks the file first and doesn't install one with mistakes. The configuration is kept when the MSI is upgraded or removed.
+
+Once this file is in place, users can't replace it with `--config` or a file of their own.
+
+### Check your configuration
+
+```powershell
+.\InformationBox.exe --check-config config.json | Out-Host
+```
+
+This lists misspelled settings, values of the wrong type and addresses that won't open, without showing a window. The exit code is `0` when the file is fine and `1` when it isn't. Leave out the path to check what a computer uses now, including policies. Run it as the user to include user policies.
+
+A mistake affects only the setting it is in, and everything else still applies. Mistakes are also written to the log, and the **Configuration** row on the Status tab shows how many there are.
+
+The example file refers to [config.schema.json](InformationBox/Assets/config.schema.json), so editors such as Visual Studio Code suggest settings and mark mistakes while you type.
+
+### Enforce settings with Group Policy or Intune
+
+The policy templates are in [Deployment/PolicyDefinitions](Deployment/PolicyDefinitions) and in the `PolicyDefinitions` folder of every package.
+
+- **Group Policy:** copy the contents of `PolicyDefinitions` to the central store, `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`, or to `C:\Windows\PolicyDefinitions` on the computer where you edit policies. The settings appear under **Administrative Templates > Evotec > Information Box**.
+- **Intune:** under **Devices > Manage devices > Configuration > Import ADMX**, import `InformationBox.admx` with `en-US\InformationBox.adml`. Then create a policy for **Windows 10 and later** with the profile type **Templates > Imported Administrative templates**. To import a newer version of the templates later, first delete the profiles that use them and the old import.
+
+The most used settings have a policy of their own. **Company configuration (JSON)** takes a complete `config.json`, including links, zones and tenant overrides, so no script or file is needed.
+
+- A policy wins over the configuration file, tenant overrides and the user's choices. Computer policies win over user policies.
+- A policy changes only the settings it contains. Everything else still comes from the configuration file or the built-in defaults.
+- Setting **Theme** also hides the theme list. Enable **Let users choose a theme** to use it only as the starting theme.
+- `fixes` works in the protected configuration file and in computer policies.
+- Changes apply the next time Information Box starts.
+
+Policies are stored in `SOFTWARE\Policies\Evotec\InformationBox` under `HKLM` or `HKCU`. Other management tools can write there too. Each value is named after its setting, such as `branding.productName` or `featureFlags.showOtp`, and `Configuration` holds the JSON. Switches are `1` or `0`.
 
 ### Command line
 
 | Option | Meaning |
 | --- | --- |
 | `--minimized` | Start in the notification area |
-| `--config <path>` | Try this configuration file before the standard locations |
+| `--config <path>` | Try this configuration file before the standard locations. On a computer with a company configuration, only when run as administrator |
+| `--check-config [path]` | List mistakes in a configuration file, or in the configuration in use, and exit |
 
 Only one copy runs per signed-in user. Starting it again opens the existing window. A copy started with **Run as administrator** runs next to the normal one.
 
 ## Configuration Overview
-- Load order: `--config <path>` → `C:\ProgramData\InformationBox\config.json` → `%APPDATA%\InformationBox\config.json` → embedded `Assets/config.default.json`.
+- Settings start with the built-in defaults from `Assets/config.default.json`. One configuration file changes the settings it contains, and policies are applied last.
+- The first usable file is taken: `--config <path>` → `C:\ProgramData\InformationBox\config.json` → `%APPDATA%\InformationBox\config.json`. When the machine config is protected or a policy delivers a complete configuration, the other two are not read. An administrator can still try a file with `--config` from an elevated prompt.
+- In `branding`, `layout`, `featureFlags`, `passwordPolicy`, `health`, `supportInfo` and `auth`, properties you leave out keep their value. Lists, such as `links`, are replaced as a whole.
 - The machine config is accepted only when both the file and its directory are owned by Administrators, SYSTEM, or TrustedInstaller, grant write access only to those principals, and are not reparse points. An unprotected machine config is skipped entirely, and the reason is written to the log. [Install-Configuration.ps1](Deployment/Install-Configuration.ps1) sets these permissions. To do it yourself, provision the directory and file through an elevated deployment, remove inherited user write permissions, and grant ordinary users read access. Per-user UI customization belongs in `%APPDATA%\InformationBox\config.json`.
 - User preferences (theme, etc.) persist in `%LOCALAPPDATA%\InformationBox\settings.json`.
 - A property set to `null` is treated as if it were left out.
 - Dense mode is the default; all layout options are configurable.
-- Fix commands come from the built-in catalog. JSON cannot replace a command, change its `requiresAdmin` value, or add an executable fix. The elevation setting comes only from the embedded application default; runtime JSON cannot turn UAC prompts on. Presentation overrides for built-in fixes are accepted only from the protected machine config. Names, descriptions, confirmation text, and categories for administrator actions always come from the built-in catalog. Per-user config can customize the UI, but its `fixes` settings are ignored. Branding placeholders are expanded once as PowerShell literal values; tokens inside branding values remain data.
+- Fix commands come from the built-in catalog. JSON cannot replace a command, change its `requiresAdmin` value, or add an executable fix. The elevation setting comes only from the embedded application default; runtime JSON cannot turn UAC prompts on. Presentation overrides for built-in fixes are accepted only from the protected machine config or a computer policy. Names, descriptions, confirmation text, and categories for administrator actions always come from the built-in catalog. Per-user config can customize the UI, but its `fixes` settings are ignored. Branding placeholders are expanded once as PowerShell literal values; tokens inside branding values remain data.
 
 ### Sample
 
@@ -246,9 +280,9 @@ Only one copy runs per signed-in user. Starting it again opens the existing wind
 | Property       | Default             | Notes                                       |
 | -------------- | ------------------- | ------------------------------------------- |
 | `productName`  | Information Box     | Window title / header text                  |
-| `companyName`  | Evotec              | Used in support emails                      |
+| `companyName`  |                     | Used in support emails                      |
 | `primaryColor` | From the theme      | Accent color for selection and focus        |
-| `logo`         | Assets/logo.png     | PNG recommended; `logoWidth=0` auto-scales  |
+| `logo`         |                     | PNG recommended; `logoWidth=0` auto-scales  |
 | `logoHeight`   | 40                  | Height in px                                |
 | `icon`         | Assets/app.ico      | Window/taskbar icon                         |
 | `theme`        | Auto                | Auto/Light/Dark/Classic/Ocean/Forest/Sunset |
@@ -300,6 +334,7 @@ All flags are on by default.
 | `showHealth` | Health tab, and problems on the Status tab |
 | `notifyProblems` | A message from the notification area, once per problem |
 | `showOtp` | OTP tab |
+| `showThemePicker` | The theme list. When off, everyone gets the configured theme |
 
 ## Links, Zones, and Local Sites
 
@@ -356,7 +391,7 @@ Changes to the configuration apply the next time the app starts.
 
 ## Fix Actions
 
-Use a built-in action's `id` to change its order or visibility from a protected machine config. For actions that do not require administrator rights, you can also change the name, description, confirmation text, and category. Configured `command` and `requiresAdmin` values are ignored. Actions without a built-in `id` are not executed.
+Use a built-in action's `id` to change its order or visibility from a protected machine config or a computer policy. For actions that do not require administrator rights, you can also change the name, description, confirmation text, and category. Configured `command` and `requiresAdmin` values are ignored. Actions without a built-in `id` are not executed.
 
 Elevation behavior:
 - The default build does not trigger UAC prompts. Actions marked `requiresAdmin: true` can run only when Information Box itself is already running as administrator. Otherwise **Run** is disabled and the user is told to contact IT support.
@@ -437,8 +472,8 @@ Placeholders are replaced with PowerShell-safe single-quoted literals from the a
 
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `onPremDays` | 360 | Maximum password age for Active Directory accounts, used only when the domain can't be reached |
-| `cloudDays` | 180 | Maximum password age for cloud-only accounts. `0` means passwords don't expire |
+| `onPremDays` | 90 | Maximum password age for Active Directory accounts, used only when the domain can't be reached |
+| `cloudDays` | 90 | Maximum password age for cloud-only accounts. `0` means passwords don't expire |
 | `notifyDays` | 14 | Warn once a day from this many days before expiry. `0` turns the warning off |
 | `changeUrl` | | Adds a **Change password** button to the warning |
 
@@ -455,7 +490,7 @@ The expiry date comes from the domain whenever it can be reached, including fine
 }
 ```
 
-For `branding`, `layout`, `featureFlags`, `passwordPolicy` and `health`, an override changes only the properties it lists. For everything else, such as `links`, it replaces the whole section.
+For `branding`, `layout`, `featureFlags`, `passwordPolicy`, `health`, `supportInfo` and `auth`, an override changes only the properties it lists. For everything else, such as `links`, it replaces the whole section.
 
 ## Technical Architecture
 
@@ -464,7 +499,7 @@ For `branding`, `layout`, `featureFlags`, `passwordPolicy` and `health`, an over
 ```mermaid
 flowchart TD
     A[App.OnStartup] --> B[Load Configuration]
-    B --> C[config.json from:<br/>ProgramData → AppData → Embedded]
+    B --> C[config.json from:<br/>built-in defaults → file → policies]
     C --> D[Detect Device Join State<br/>TenantInfoProvider]
     D --> E[Merge Tenant Overrides]
     E --> F[Load User Settings<br/>theme preferences]
@@ -662,14 +697,15 @@ Contains: authentication events, provider selection, LDAP queries, command execu
 - Target framework: `net10.0-windows` (WPF).
 - Solution: `InformationBox.sln` (app) + `InformationBox.Tests` (xUnit).
 - Run tests: `dotnet test InformationBox.Tests/InformationBox.Tests.csproj`.
+- After changing a setting, update the schema: `$env:INFORMATIONBOX_UPDATE_SCHEMA = 1; dotnet test InformationBox.Tests --filter Schema_`, then clear the variable.
 - CI: `.github/workflows/ci.yml` (restore, build, test, coverage; Codecov upload optional via `CODECOV_TOKEN` secret).
 
 ### Project layout
 ```
 Build/                # package build script and settings
-Deployment/           # configuration install script
+Deployment/           # configuration install script and policy templates
 InformationBox/
-├─ Assets/            # logo, icon, default and example config
+├─ Assets/            # logo, icon, default and example config, config schema
 ├─ Config/            # strongly-typed config records & enums
 ├─ Services/          # Graph/LDAP/device helpers
 ├─ Themes/            # XAML theme resources

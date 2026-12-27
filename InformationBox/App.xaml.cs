@@ -22,7 +22,8 @@ namespace InformationBox;
 /// Loads configuration, applies the theme, creates the window and tray icon, and keeps the shown status current.
 /// </summary>
 /// <remarks>
-/// Command line: <c>--minimized</c> starts in the tray, <c>--config path</c> tries another configuration file first.
+/// Command line: <c>--minimized</c> starts in the tray, <c>--config path</c> tries another configuration file first,
+/// <c>--check-config [path]</c> reports mistakes in a configuration and exits.
 /// </remarks>
 public partial class App : Application {
     // Guard access to shared static state that can be touched from multiple threads (theme changes, tray).
@@ -44,6 +45,14 @@ public partial class App : Application {
         try {
             base.OnStartup(e);
             var startup = StartupOptions.Parse(e.Args);
+            if (startup.CheckConfig) {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var (report, exitCode) = await ConfigCheck.RunAsync(startup.ConfigPath);
+                ConfigCheck.Write(report);
+                Shutdown(exitCode);
+                return;
+            }
+
             _instance = SingleInstance.Acquire();
             if (_instance is null) {
                 // A second start opens the window that is already in the tray. Sign-in starts stay quiet.
@@ -60,8 +69,7 @@ public partial class App : Application {
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             themeSubscribed = true;
 
-            var loader = new ConfigLoader(ConfigLoader.DefaultCandidatePaths(startup.ConfigPath));
-            var loaded = await loader.LoadAsync();
+            var loaded = await ConfigLoader.ForThisComputer(startup.ConfigPath).LoadAsync();
             Logger.Info($"Config loaded from {loaded.Source}");
 
             TenantContext tenant;
@@ -79,19 +87,20 @@ public partial class App : Application {
             var userSettings = UserSettings.Load();
 
             // Apply theme: prefer user setting, then config, then auto-detect from Windows
-            var themeToApply = ResolveTheme(userSettings.Theme, merged.Branding.Theme);
+            var userTheme = merged.FeatureFlags.ShowThemePicker ? userSettings.Theme : string.Empty;
+            var themeToApply = ResolveTheme(userTheme, merged.Branding.Theme);
             ThemeManager.AccentColor = merged.Branding.PrimaryColor;
             ThemeManager.ApplyTheme(themeToApply);
-            Logger.Info($"Theme applied: {ThemeManager.CurrentTheme} (requested={themeToApply}, user={userSettings.Theme}, config={merged.Branding.Theme}, autoMode={ThemeManager.IsAutoMode})");
+            Logger.Info($"Theme applied: {ThemeManager.CurrentTheme} (requested={themeToApply}, user={userTheme}, config={merged.Branding.Theme}, autoMode={ThemeManager.IsAutoMode})");
 
             // Enable auto-switch if user selected "Auto" or (no user preference and config is Auto)
             lock (StateLock) {
-                _autoThemeEnabled = string.Equals(userSettings.Theme, "Auto", StringComparison.OrdinalIgnoreCase) ||
-                                   (string.IsNullOrWhiteSpace(userSettings.Theme) &&
+                _autoThemeEnabled = string.Equals(userTheme, "Auto", StringComparison.OrdinalIgnoreCase) ||
+                                   (string.IsNullOrWhiteSpace(userTheme) &&
                                     string.Equals(merged.Branding.Theme, "Auto", StringComparison.OrdinalIgnoreCase));
             }
 
-            var viewModel = new MainViewModel(merged, loaded.Source, userSettings) { HasConfigWarning = loaded.SkippedCandidate };
+            var viewModel = new MainViewModel(merged, loaded.Source, userSettings) { HasConfigPolicy = loaded.HasPolicy, ConfigProblemCount = loaded.Problems.Count };
             viewModel.UpdateTenant(tenant);
             lock (StateLock) {
                 _viewModel = viewModel;

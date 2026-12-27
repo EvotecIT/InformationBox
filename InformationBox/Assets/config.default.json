@@ -2,7 +2,7 @@
   "version": 1,
   "branding": {
     "productName": "Information Box",
-    "companyName": "Evotec",
+    "companyName": "",
     "logo": null,
     "logoWidth": 0,
     "logoHeight": 40,
@@ -16,6 +16,7 @@
     "showContacts": true,
     "showHealth": true,
     "notifyProblems": true,
+    "showThemePicker": true,
     "showOtp": true
   },
   "passwordPolicy": {
