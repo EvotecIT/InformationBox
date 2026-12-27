@@ -283,6 +283,8 @@ public class RefreshAndConfigTests
     {
         Assert.Equal(new StartupOptions(true, @"C:\a b.json"), StartupOptions.Parse(new[] { "--Minimized", "--config", @"C:\a b.json" }));
         Assert.Equal(new StartupOptions(false, null), StartupOptions.Parse(new[] { "--config" }));
+        Assert.Equal(new StartupOptions(true, null, true), StartupOptions.Parse(new[] { "--check-config", "--minimized" }));
+        Assert.Equal(new StartupOptions(false, "a.json", true), StartupOptions.Parse(new[] { "--check-config", "a.json" }));
     }
 
     [Fact]

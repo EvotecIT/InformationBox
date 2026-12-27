@@ -28,6 +28,20 @@ internal static class InfoFieldReader
         return string.IsNullOrWhiteSpace(mapped) ? raw : mapped.Trim();
     }
 
+    internal static bool IsSupportedKey(string path) => Split(path) is ({ }, { });
+
+    private static (RegistryKey? Hive, string? SubKey) Split(string path)
+    {
+        var parts = path.Trim().Split('\\', 2);
+        var hive = parts[0].ToUpperInvariant() switch
+        {
+            "HKLM" or "HKLM:" or "HKEY_LOCAL_MACHINE" => Registry.LocalMachine,
+            "HKCU" or "HKCU:" or "HKEY_CURRENT_USER" => Registry.CurrentUser,
+            _ => null
+        };
+        return (hive, parts.Length < 2 ? null : parts[1]);
+    }
+
     private static string? ReadEnvironment(string? name) =>
         string.IsNullOrWhiteSpace(name) ? null : Environment.GetEnvironmentVariable(name.Trim());
 
@@ -38,14 +52,8 @@ internal static class InfoFieldReader
             return null;
         }
 
-        var parts = path.Trim().Split('\\', 2);
-        var hive = parts[0].ToUpperInvariant() switch
-        {
-            "HKLM" or "HKLM:" or "HKEY_LOCAL_MACHINE" => Registry.LocalMachine,
-            "HKCU" or "HKCU:" or "HKEY_CURRENT_USER" => Registry.CurrentUser,
-            _ => null
-        };
-        if (hive is null || parts.Length < 2)
+        var (hive, subKey) = Split(path);
+        if (hive is null || subKey is null)
         {
             Logger.Error($"Registry key ignored: {path} must start with HKLM\\ or HKCU\\");
             return null;
@@ -53,7 +61,7 @@ internal static class InfoFieldReader
 
         try
         {
-            using var key = hive.OpenSubKey(parts[1]);
+            using var key = hive.OpenSubKey(subKey);
             return key?.GetValue(valueName ?? string.Empty) switch
             {
                 string text => text,

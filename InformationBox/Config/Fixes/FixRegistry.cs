@@ -589,7 +589,8 @@ Write-Output 'Connectivity test complete.'",
     {
         var overrides = configured
             .Where(f => !string.IsNullOrWhiteSpace(f.Id))
-            .ToDictionary(f => f.Id!, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(f => f.Id!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
 
         var merged = new List<FixAction>();
 

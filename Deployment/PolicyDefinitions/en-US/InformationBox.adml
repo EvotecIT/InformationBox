@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Information Box</displayName>
+  <description>Settings for Information Box</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_InformationBox">Information Box 1.0 or later</string>
+      <string id="Cat_Evotec">Evotec</string>
+      <string id="Cat_InformationBox">Information Box</string>
+      <string id="Cat_Branding">Branding</string>
+      <string id="Cat_Features">Features</string>
+      <string id="Cat_Password">Password</string>
+      <string id="Cat_Window">Window</string>
+      <string id="Configuration">Company configuration (JSON)</string>
+      <string id="Configuration_Help">Delivers a complete configuration, including links, zones, contacts and tenant overrides. Paste the contents of config.json. It is applied on top of the protected configuration file, and files chosen by users are no longer read. The other policies in this folder win over it.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="ClientId">Microsoft Entra application (client) ID</string>
+      <string id="ClientId_Help">The app registration used to read the signed-in user's profile and password date from Microsoft Graph.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="SupportTitle">Support text heading</string>
+      <string id="SupportTitle_Help">The heading above your own text on the Support tab.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="SupportText">Support text</string>
+      <string id="SupportText_Help">Your own text at the top of the Support tab, such as opening hours.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="ProductName">Product name</string>
+      <string id="ProductName_Help">The name shown in the window title and notification area.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="CompanyName">Company name</string>
+      <string id="CompanyName_Help">The name of your company.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="SupportEmail">Support email address</string>
+      <string id="SupportEmail_Help">The address used by Email IT. The button is hidden while no address is set.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="Logo">Logo</string>
+      <string id="Logo_Help">Path or web address of the logo in the window header.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="Icon">Icon</string>
+      <string id="Icon_Help">Path of the icon used by the window and the notification area.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="AccentColor">Accent color</string>
+      <string id="AccentColor_Help">A color such as #2563eb that replaces the accent color of every theme.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="Theme">Theme</string>
+      <string id="Theme_Help">The theme everyone gets. Users can no longer choose another one, unless the policy "Let users choose a theme" is enabled.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="Theme_Auto">Follow Windows</string>
+      <string id="Theme_Light">Light</string>
+      <string id="Theme_Dark">Dark</string>
+      <string id="Theme_Classic">Classic</string>
+      <string id="Theme_Ocean">Ocean</string>
+      <string id="Theme_Forest">Forest</string>
+      <string id="Theme_Sunset">Sunset</string>
+      <string id="ShowThemePicker">Let users choose a theme</string>
+      <string id="ShowThemePicker_Help">Shows the theme list in the window.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="ShowHealth">Show health checks and problems</string>
+      <string id="ShowHealth_Help">Shows the Health tab, and problems with their fixes on the Status tab.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="NotifyProblems">Notify about problems</string>
+      <string id="NotifyProblems_Help">Shows a message from the notification area, once per problem.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="ShowOtp">Show one-time passwords</string>
+      <string id="ShowOtp_Help">Shows the OTP tab. When disabled, no vault is created. An existing vault is kept.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="ShowContacts">Show contacts</string>
+      <string id="ShowContacts_Help">Shows contacts on the Support tab.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="ShowLocalSites">Show local sites</string>
+      <string id="ShowLocalSites_Help">Shows local sites on the Support tab.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="ShowHelp">Show links in the Help section</string>
+      <string id="ShowHelp_Help">Shows links that belong to the Help section.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="OnPremDays">Maximum password age for Active Directory accounts</string>
+      <string id="OnPremDays_Help">Days a password is valid. Used only when the domain can't be reached.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="CloudDays">Maximum password age for cloud-only accounts</string>
+      <string id="CloudDays_Help">Days a password is valid. 0 means passwords don't expire.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="NotifyDays">Password expiry warning</string>
+      <string id="NotifyDays_Help">Warn once a day from this many days before a password expires. 0 turns the warning off.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="ChangeUrl">Password change page</string>
+      <string id="ChangeUrl_Help">Web page opened by the Change password button.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="StartMinimized">Start in the notification area</string>
+      <string id="StartMinimized_Help">Starts without opening the window.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="MinimizeOnClose">Keep running after the window is closed</string>
+      <string id="MinimizeOnClose_Help">Closing the window hides it in the notification area.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="TrayOnly">Run only from the notification area</string>
+      <string id="TrayOnly_Help">Hides the main window and runs only from the notification area.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.
+
+If you disable it, the feature is turned off for everyone.</string>
+      <string id="PreferredCorner">Corner where the window opens</string>
+      <string id="PreferredCorner_Help">The corner of the screen used when the horizontal and vertical positions are not set.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="PreferredCorner_TopLeft">Top left</string>
+      <string id="PreferredCorner_TopRight">Top right</string>
+      <string id="PreferredCorner_BottomLeft">Bottom left</string>
+      <string id="PreferredCorner_BottomRight">Bottom right</string>
+      <string id="DefaultWidth">Window width</string>
+      <string id="DefaultWidth_Help">Width of the window in pixels.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+      <string id="DefaultHeight">Window height</string>
+      <string id="DefaultHeight_Help">Height of the window in pixels.
+
+If you don't configure this policy, the value from the configuration file or the built-in default is used.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="Configuration">
+        <text>Company configuration (JSON)</text>
+        <multiTextBox refId="Configuration_Value" />
+      </presentation>
+      <presentation id="ClientId">
+        <textBox refId="ClientId_Value">
+          <label>Microsoft Entra application (client) ID</label>
+        </textBox>
+      </presentation>
+      <presentation id="SupportTitle">
+        <textBox refId="SupportTitle_Value">
+          <label>Support text heading</label>
+        </textBox>
+      </presentation>
+      <presentation id="SupportText">
+        <text>Support text</text>
+        <multiTextBox refId="SupportText_Value" />
+      </presentation>
+      <presentation id="ProductName">
+        <textBox refId="ProductName_Value">
+          <label>Product name</label>
+        </textBox>
+      </presentation>
+      <presentation id="CompanyName">
+        <textBox refId="CompanyName_Value">
+          <label>Company name</label>
+        </textBox>
+      </presentation>
+      <presentation id="SupportEmail">
+        <textBox refId="SupportEmail_Value">
+          <label>Support email address</label>
+        </textBox>
+      </presentation>
+      <presentation id="Logo">
+        <textBox refId="Logo_Value">
+          <label>Logo</label>
+        </textBox>
+      </presentation>
+      <presentation id="Icon">
+        <textBox refId="Icon_Value">
+          <label>Icon</label>
+        </textBox>
+      </presentation>
+      <presentation id="AccentColor">
+        <textBox refId="AccentColor_Value">
+          <label>Accent color</label>
+        </textBox>
+      </presentation>
+      <presentation id="Theme">
+        <dropdownList refId="Theme_Value" noSort="true" defaultItem="0">Theme</dropdownList>
+      </presentation>
+      <presentation id="OnPremDays">
+        <decimalTextBox refId="OnPremDays_Value" defaultValue="90">Maximum password age for Active Directory accounts</decimalTextBox>
+      </presentation>
+      <presentation id="CloudDays">
+        <decimalTextBox refId="CloudDays_Value" defaultValue="90">Maximum password age for cloud-only accounts</decimalTextBox>
+      </presentation>
+      <presentation id="NotifyDays">
+        <decimalTextBox refId="NotifyDays_Value" defaultValue="14">Password expiry warning</decimalTextBox>
+      </presentation>
+      <presentation id="ChangeUrl">
+        <textBox refId="ChangeUrl_Value">
+          <label>Password change page</label>
+        </textBox>
+      </presentation>
+      <presentation id="PreferredCorner">
+        <dropdownList refId="PreferredCorner_Value" noSort="true" defaultItem="3">Corner where the window opens</dropdownList>
+      </presentation>
+      <presentation id="DefaultWidth">
+        <decimalTextBox refId="DefaultWidth_Value" defaultValue="700">Window width</decimalTextBox>
+      </presentation>
+      <presentation id="DefaultHeight">
+        <decimalTextBox refId="DefaultHeight_Value" defaultValue="520">Window height</decimalTextBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

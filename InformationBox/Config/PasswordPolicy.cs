@@ -11,13 +11,13 @@ public sealed record PasswordPolicy
     /// Gets the maximum allowed password age for on-premises accounts.
     /// </summary>
     [JsonPropertyName("onPremDays")]
-    public int OnPremDays { get; init; } = 360;
+    public int OnPremDays { get; init; } = 90;
 
     /// <summary>
     /// Gets the maximum allowed password age for cloud-only accounts.
     /// </summary>
     [JsonPropertyName("cloudDays")]
-    public int CloudDays { get; init; } = 180;
+    public int CloudDays { get; init; } = 90;
 
     /// <summary>
     /// Gets how many days before expiry the user is warned once a day. Zero turns the reminder off.
