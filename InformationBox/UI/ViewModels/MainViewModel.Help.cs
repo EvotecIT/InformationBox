@@ -16,9 +16,8 @@ namespace InformationBox.UI.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly List<FixRun> _fixHistory = new();
-    private bool _healthChecked;
-    private bool _isStatusSelected = true;
-    private bool _isTroubleshootSelected;
+    private bool _isHomeSelected = true;
+    private bool _isFixSelected;
     private bool _isSupportSelected;
     private bool _showHelpDetails;
     private string _helpDescription = string.Empty;
@@ -33,12 +32,6 @@ public sealed partial class MainViewModel
     /// Gets whether any problem was found.
     /// </summary>
     public bool HasIssues => Issues.Count > 0;
-
-    /// <summary>
-    /// Gets whether to say that everything is fine. Stays off until the checks have finished.
-    /// </summary>
-    public bool ShowNoIssues =>
-        ShowHealthTab && _healthChecked && !HasIssues && !PasswordStatus.NeedsAttention && !ShowPasswordUnavailable;
 
     /// <summary>
     /// Runs the action offered for a problem.
@@ -61,27 +54,27 @@ public sealed partial class MainViewModel
     public ICommand CopyHelpCommand { get; }
 
     /// <summary>
-    /// Gets or sets whether the Status tab is open.
+    /// Gets or sets whether the Home tab is open.
     /// </summary>
-    public bool IsStatusSelected
+    public bool IsHomeSelected
     {
-        get => _isStatusSelected;
+        get => _isHomeSelected;
         set
         {
-            _isStatusSelected = value;
+            _isHomeSelected = value;
             OnPropertyChanged();
         }
     }
 
     /// <summary>
-    /// Gets or sets whether the Troubleshoot tab is open.
+    /// Gets or sets whether the Fix tab is open.
     /// </summary>
-    public bool IsTroubleshootSelected
+    public bool IsFixSelected
     {
-        get => _isTroubleshootSelected;
+        get => _isFixSelected;
         set
         {
-            _isTroubleshootSelected = value;
+            _isFixSelected = value;
             OnPropertyChanged();
         }
     }
@@ -188,15 +181,16 @@ public sealed partial class MainViewModel
 
     internal void ApplyIssues(IReadOnlyList<InfoRow> rows, bool completed)
     {
-        Issues = !ShowHealthTab
+        Issues = !ShowHealth
             ? Array.Empty<HealthIssueRow>()
             : rows.Where(r => r.Issue is not null)
                 .Select(r => new HealthIssueRow(r.Issue!, FindRunnableFix(r.Issue!.FixId)))
                 .ToList();
         _healthChecked = completed;
+        _healthFinished = true;
         OnPropertyChanged(nameof(Issues));
         OnPropertyChanged(nameof(HasIssues));
-        OnPropertyChanged(nameof(ShowNoIssues));
+        UpdateAttention();
         OnPropertyChanged(nameof(HelpReport));
         if (completed)
         {
@@ -215,7 +209,7 @@ public sealed partial class MainViewModel
             return;
         }
 
-        IsTroubleshootSelected = true;
+        IsFixSelected = true;
         if (!IsFixIdle)
         {
             // Another action is running. Its output is what the tab shows now.

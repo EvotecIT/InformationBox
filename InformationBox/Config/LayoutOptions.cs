@@ -23,7 +23,7 @@ public sealed record LayoutOptions
     /// Gets the default window height in pixels.
     /// </summary>
     [JsonPropertyName("defaultHeight")]
-    public int DefaultHeight { get; init; } = 520;
+    public int DefaultHeight { get; init; } = 600;
 
     /// <summary>
     /// Gets the preferred monitor corner where the window should appear.
@@ -59,7 +59,7 @@ public sealed record LayoutOptions
     public int OffsetY { get; init; } = 0;
 
     /// <summary>
-    /// Enables tighter spacing and slightly smaller text.
+    /// Uses the normal size. Turn off to make everything 10% larger.
     /// </summary>
     [JsonPropertyName("denseMode")]
     public bool DenseMode { get; init; } = true;

@@ -45,7 +45,7 @@ public sealed class UserSettings
     public string? OtpVaultPath { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the OTP tab uses the single-code compact view.
+    /// Gets or sets whether the Codes tab uses the single-code compact view.
     /// </summary>
     [JsonPropertyName("otpCompactMode")]
     public bool OtpCompactMode { get; set; } = true;

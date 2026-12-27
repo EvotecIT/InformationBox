@@ -46,7 +46,7 @@ public class OtpWorkflowTests
         finally { host.ForceClose(); }
     });
 
-    private static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent)
+    internal static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent)
     {
         for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
         {
@@ -226,9 +226,9 @@ public class OtpWorkflowTests
     private static Account CreateAccount(string label, OtpProvisioningProfile? profile = null) =>
         OtpProvisioning.CreateAccount("Fixture", label, profile ?? OtpProvisioningProfile.DefaultTotp, FixtureSecret);
 
-    private static void PumpDispatcher() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+    internal static void PumpDispatcher() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-    private static void OnSta(Action action)
+    internal static void OnSta(Action action)
     {
         Exception? error = null;
         var thread = new Thread(() =>

@@ -105,7 +105,7 @@ public class CustomInfoTests
             Assert.EndsWith("Branch", model.HeaderSubtitle);
             Assert.Equal(
                 new[] { ("Site", "Branch"), ("Device type", "Shared"), ("Owner", "Not assigned") },
-                model.StatusDeviceRows.TakeLast(3).Select(row => (row.Label, row.Value!)));
+                model.DeviceRows.TakeLast(3).Select(row => (row.Label, row.Value!)));
             Assert.Contains("Device type: Shared", model.HelpReport);
             Assert.True(model.HasSupportInfo);
             Assert.Equal("8 to 16", model.SupportInfoText);

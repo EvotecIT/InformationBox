@@ -26,7 +26,7 @@ public sealed record FeatureFlags
     public bool ShowContacts { get; init; } = true;
 
     /// <summary>
-    /// Gets a value indicating whether the Health tab is shown.
+    /// Gets a value indicating whether health checks and the problems they find are shown.
     /// </summary>
     [JsonPropertyName("showHealth")]
     public bool ShowHealth { get; init; } = true;
