@@ -371,8 +371,13 @@ public partial class App : Application {
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) {
         // Route entire handling to the UI dispatcher to avoid cross-thread access to WPF resources.
         Current.Dispatcher.InvokeAsync(() => {
-            if (SystemParameters.HighContrast != ThemeManager.IsHighContrast) {
-                ThemeManager.Reapply();
+            if (SystemParameters.HighContrast || ThemeManager.IsHighContrast) {
+                // Also covers a switch between two contrast themes, which changes only the colors.
+                if (SystemParameters.HighContrast != ThemeManager.IsHighContrast
+                    || e.Category is UserPreferenceCategory.Color or UserPreferenceCategory.General) {
+                    ThemeManager.Reapply();
+                }
+
                 return;
             }
 
@@ -394,7 +399,7 @@ public partial class App : Application {
                 Logger.Info($"Windows theme changed, switching to: {newTheme}");
                 ThemeManager.ApplyTheme("Auto");
             }
-        });
+        }, DispatcherPriority.Background); // WPF refreshes its copy of the system colors first.
     }
 
     /// <summary>

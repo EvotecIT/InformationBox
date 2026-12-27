@@ -50,7 +50,7 @@ public static class ThemeManager
     private static string _requestedTheme = "Auto";
 
     /// <summary>
-    /// Applies the chosen theme again after Windows turned a contrast theme on or off.
+    /// Applies the chosen theme again after a Windows contrast theme was turned on, off or changed.
     /// </summary>
     internal static void Reapply() => ApplyTheme(_requestedTheme);
 
